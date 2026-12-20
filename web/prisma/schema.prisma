@@ -1,0 +1,216 @@
+// web/prisma/schema.prisma — DelHess (MVP enxuto · Prisma ORM 7)
+//
+// Princípio: o banco guarda só o que é DO USUÁRIO.
+// Aulas (MDX), fórmulas e pegadinhas ficam em arquivos versionados no repositório
+// e são referenciados por "slug" — sem tabelas de conteúdo, sem seed complicado.
+//
+// Prisma 7: as URLs do banco ficam em web/prisma.config.ts (DATABASE_URL_UNPOOLED)
+// e o runtime usa @prisma/adapter-neon@7 com DATABASE_URL (pooled).
+// Fixe todos os pacotes Prisma em @7 (ex.: prisma@7, @prisma/client@7).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── ENUMS ─────────────────────────
+
+enum GraphMode {
+  G2D
+  G3D
+  VECTOR
+}
+
+enum ProgressStatus {
+  IN_PROGRESS
+  DONE
+}
+
+enum ErrorCategory {
+  SINAL
+  REGRA
+  CONCEITO
+  LIMITES
+  JACOBIANO
+  ALGEBRA
+}
+
+enum ErrorSource {
+  CHECKER // gerado pelo Corretor "Onde Eu Errei?"
+  MANUAL  // adicionado pelo próprio aluno
+}
+
+enum AiFeature {
+  TUTOR
+  CHECKER
+  CALC
+}
+
+// ───────────────────── AUTH (Auth.js + Prisma Adapter) ─────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?   // null quando só usa OAuth (Google/GitHub)
+  createdAt     DateTime  @default(now())
+
+  accounts         Account[]
+  sessions         Session[]
+  savedGraphs      SavedGraph[]
+  calcHistory      CalcHistory[]
+  topicProgress    TopicProgress[]
+  formulaBookmarks FormulaBookmark[]
+  errorCards       ErrorCard[]
+  reviewLogs       ReviewLog[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+// Exigida pelo adapter; a sessão efetiva usa JWT (necessário para o provider Credentials).
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ───────────────────── GRÁFICOS & CÁLCULOS ─────────────────────
+
+model SavedGraph {
+  id        String    @id @default(cuid())
+  userId    String
+  shareSlug String    @unique // permalink: /grapher/<shareSlug>
+  mode      GraphMode
+  title     String
+  scene     Json      // funções, câmera, sliders, ...
+  isPublic  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model CalcHistory {
+  id         String   @id @default(cuid())
+  userId     String
+  operation  String   // limit | diff | integrate | series | vector
+  inputLatex String
+  resultJson Json
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// ───────────────────── PROGRESSO & FORMULÁRIO ─────────────────────
+
+// topicSlug aponta para um arquivo MDX em web/content/lessons/
+model TopicProgress {
+  userId    String
+  topicSlug String
+  status    ProgressStatus @default(IN_PROGRESS)
+  updatedAt DateTime       @updatedAt
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicSlug])
+}
+
+// formulaSlug aponta para uma entrada em web/content/formulas.ts
+model FormulaBookmark {
+  userId      String
+  formulaSlug String
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, formulaSlug])
+}
+
+// ───────────────────── CADERNO DE ERROS (SM-2) ─────────────────────
+
+model ErrorCard {
+  id              String        @id @default(cuid())
+  userId          String
+  source          ErrorSource   @default(CHECKER)
+  topicSlug       String?
+  errorCategory   ErrorCategory
+  promptLatex     String        // enunciado / expressão original
+  userAnswerLatex String?       // o que o aluno escreveu
+  hintMd          String?
+  solutionMd      String
+
+  // SM-2
+  easeFactor   Float    @default(2.5)
+  intervalDays Int      @default(0)
+  repetitions  Int      @default(0)
+  lapses       Int      @default(0)
+  nextReviewAt DateTime @default(now())
+
+  createdAt DateTime    @default(now())
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews   ReviewLog[]
+
+  @@index([userId, nextReviewAt])
+  @@index([userId, errorCategory])
+}
+
+model ReviewLog {
+  id         String    @id @default(cuid())
+  userId     String
+  cardId     String
+  quality    Int       // 0..5 (escala SM-2)
+  reviewedAt DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card       ErrorCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([userId, reviewedAt])
+}
+
+// ───────────────────── CONTROLE DE CUSTO (sem Redis) ─────────────────────
+
+// Cota diária. key = "u:<userId>" (logado) ou "ip:<sha256 do IP>" (anônimo).
+// Uso: upsert incrementando `count`; se passar do limite do dia, responde 429.
+model AiUsage {
+  key     String
+  day     DateTime  @db.Date
+  feature AiFeature
+  count   Int       @default(0)
+
+  @@id([key, day, feature])
+}
