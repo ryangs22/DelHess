@@ -13,7 +13,6 @@
 
 <br/>
 
-![Status](https://img.shields.io/badge/Status-Em_Planejamento-F59E0B?style=for-the-badge)
 ![Stack](https://img.shields.io/badge/Frontend-Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![Stack](https://img.shields.io/badge/UI-React-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![Stack](https://img.shields.io/badge/Linguagem-TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
@@ -101,6 +100,8 @@ A arquitetura completa — estrutura `frontend/` + `backend/`, modelagem no Pris
 #### [ARCHITECTURE.md](./ARCHITECTURE.md)
 
 ---
+
+<div align="center">
 
 *© 2027 DelHess — Do limite ao campo vetorial, entenda Cálculo sem alucinações* ∇
 
