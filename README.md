@@ -13,7 +13,6 @@
 
 <br/>
 
-![Status](https://img.shields.io/badge/Status-Em_Planejamento-F59E0B?style=for-the-badge)
 ![Stack](https://img.shields.io/badge/Web-Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![Stack](https://img.shields.io/badge/Linguagem-TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Stack](https://img.shields.io/badge/Estilo-Tailwind_CSS-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white)
