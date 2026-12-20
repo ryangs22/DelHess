@@ -2,7 +2,7 @@
 
 <br/>
 
-# ∇ DelHess ∇
+# ∇ ∫tokes ∇
 ### *Do limite ao campo vetorial — entenda Cálculo sem alucinações*
 
 <br/>
