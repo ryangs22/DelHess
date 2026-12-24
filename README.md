@@ -25,7 +25,7 @@
 
 <br/>
 
-🔗 **Demo ao vivo** *(em breve)* · 📐 [Arquitetura](./ARCHITECTURE.md) · 🗺️ [Roadmap](./ROADMAP.md) · 🗄️ [Schema](./web/prisma/schema.prisma)
+📐 [Arquitetura](./ARCHITECTURE.md) · 🗺️ [Roadmap](./ROADMAP.md) · 🗄️ [Schema](./web/prisma/schema.prisma)
 
 <!-- Adicionar GIFs: calculadora, gráfico 3D, corretor -->
 
@@ -99,76 +99,6 @@ Aulas concluídas, erros agrupados por categoria e revisões pendentes.
 - **[ARCHITECTURE.md](./ARCHITECTURE.md):** arquitetura `web/` + `math-engine/`, fluxos, segurança, deploy e pontos de extensão.
 - **[ROADMAP.md](./ROADMAP.md):** próximas funcionalidades (Corretor por foto, EDOs/Laplace/Fourier, Regiões 3D, Comparador de Métodos, Gerador de Exercícios e Modo Simulado).
 - **[web/prisma/schema.prisma](./web/prisma/schema.prisma)** & **[web/prisma.config.ts](./web/prisma.config.ts):** modelagem do banco e configuração do Prisma 7.
-
----
-
-## 🚀 Como Executar o Projeto
-
-### Pré-requisitos
-
-- [Node.js](https://nodejs.org/) **v22.12+** (exigido pelo Prisma 7 com `@prisma/adapter-neon`)
-- [Python](https://www.python.org/) v3.12 ou v3.13 estável
-- Banco PostgreSQL no [Neon](https://neon.tech/) (strings `DATABASE_URL` pooled e `DATABASE_URL_UNPOOLED` direta)
-- Chave da API do [Google Gemini](https://aistudio.google.com/) (`GEMINI_API_KEY`)
-
----
-
-### 📦 Instalação e Configuração
-
-**1. Clone o repositório**
-```bash
-git clone [https://github.com/ryangs22/DelHess.git](https://github.com/ryangs22/DelHess.git)
-cd DelHess
-```
-
-**2. Motor matemático (`math-engine/` — FastAPI + SymPy)**
-```bash
-cd math-engine
-
-# Criar ambiente virtual
-py -3.13 -m venv .venv   # Linux/macOS: python3 -m venv .venv
-
-# Ativar o ambiente virtual:
-# Windows (PowerShell):
-.\.venv\Scripts\Activate.ps1
-# Linux / macOS:
-source .venv/bin/activate
-
-pip install -r requirements.txt
-cp .env.example .env
-cd ..
-```
-> 💡 *Nota para Windows:* se o PowerShell bloquear a execução do script ao ativar a `.venv`, rode uma vez: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`.
-
-**3. Aplicação Web (`web/` — Next.js + Prisma 7)**
-```bash
-cd web
-npm install
-cp .env.example .env.local   # preencha DATABASE_URL, DATABASE_URL_UNPOOLED, AUTH_SECRET, GEMINI_API_KEY...
-npx prisma migrate dev
-cd ..
-```
-
----
-
-### ▶️ Executando os Servidores
-
-> ⚠️ Rode os dois servidores simultaneamente em terminais separados.
-
-**Terminal 1 — Motor Matemático (`math-engine/`)**
-```bash
-cd math-engine
-.\.venv\Scripts\Activate.ps1   # Linux/macOS: source .venv/bin/activate
-python -m uvicorn app.main:app --reload --port 8000
-```
-> Disponível em `http://localhost:8000/docs`
-
-**Terminal 2 — Aplicação Web (`web/`)**
-```bash
-cd web
-npm run dev
-```
-> Disponível em `http://localhost:3000`
 
 ---
 
