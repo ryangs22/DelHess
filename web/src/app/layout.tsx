@@ -24,7 +24,7 @@ const sourceSerif = Source_Serif_4({
 
 export const metadata: Metadata = {
   title: {
-    default: "DelHess — Do limite ao campo vetorial",
+    default: "DelHess",
     template: "%s · DelHess",
   },
   description:
