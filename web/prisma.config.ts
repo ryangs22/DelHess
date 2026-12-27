@@ -1,5 +1,5 @@
 import { config } from "dotenv";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 config({ path: [".env.local", ".env"] });
 
@@ -9,6 +9,8 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: env("DATABASE_URL_UNPOOLED"),
+    // Usa conexão direta (unpooled) nas migrations/CLI.
+    // Fallback vazio evita falha em `prisma generate` sem DB (ex.: builds de preview na Vercel).
+    url: process.env.DATABASE_URL_UNPOOLED ?? "",
   },
 });

@@ -46,8 +46,8 @@ Tudo o mais está no [ROADMAP.md](./ROADMAP.md).
 | **2D / 3D** | Mafs (ou Canvas) + React Three Fiber | Funções avaliadas no navegador (`mathjs` ou `compute-engine`): sliders fluidos sem round-trip. |
 | **Auth** | Auth.js v5 (`next-auth@beta`) + `@auth/prisma-adapter` | Google/GitHub + e-mail/senha, sessão JWT. *(Alternativa para projetos novos: Better Auth.)* |
 | **Validação** | Zod | Inputs das rotas e JSON retornado pelo Gemini. |
-| **Motor matemático (`math-engine/`)** | Python, FastAPI, SymPy, NumPy, SciPy | Microserviço *stateless*: não acessa banco de dados. |
-| **IA** | Gemini API + Vercel AI SDK | Modelo configurado via env (`GEMINI_MODEL`). |
+| **Motor matemático (`math-engine/`)** | Python 3.13, FastAPI, SymPy, NumPy, SciPy | Microserviço *stateless*: não acessa banco de dados. Versão fixada em `math-engine/.python-version` e no Render (`PYTHON_VERSION`). |
+| **IA** | Gemini API + Vercel AI SDK | Padronizado em `GEMINI_API_KEY` + `GEMINI_MODEL` via `createGoogleGenerativeAI({ apiKey })` em `web/src/lib/ai.ts`. |
 | **Banco** | PostgreSQL (Neon) + Prisma ORM **7** | Ver `web/prisma/schema.prisma` e `web/prisma.config.ts`. Fixar `@7` (não instalar `latest`, que aponta para o RC do v8). |
 | **Driver Adapter** | `@prisma/adapter-neon@7` + `dotenv` | Requer **Node.js 22.12+**; `prisma.config.ts` carrega `.env.local`/`.env` explicitamente. |
 | **Testes** | `pytest` (só no motor matemático) | ~10–15 testes provando a promessa "sem alucinação". |
@@ -176,7 +176,7 @@ Completa em `web/prisma/schema.prisma`. São **11 modelos**:
 
 ## 8. Fluxos
 
-1. **Calculadora:** MathLive → LaTeX → `POST /api/calc/[op]` (Zod + cota) → `math-engine/` → `safe_parser` → `runner` (subprocesso com timeout) → SymPy → JSON `{ status, result, steps }` → KaTeX com selo **✅**.
+1. **Calculadora:** MathLive → LaTeX → `POST /api/calc/[op]` (Zod + cota) → `math-engine/` → `safe_parser` → `runner` (subprocesso com timeout) → SymPy → JSON `{ status, operation, result_latex, sympy_expr, approx_value, steps, warnings, error, meta }` → KaTeX com selo **✅** / **⚠️ numérico** / **❓ unknown**.
 2. **Passos:** o SymPy não entrega passos prontos para tudo. Estratégia:
    - Derivadas: regras próprias em `steps/` (produto, quociente, cadeia).
    - Integrais: `manualintegrate.integral_steps` + `apart`.
@@ -224,7 +224,7 @@ Completa em `web/prisma/schema.prisma`. São **11 modelos**:
 
 ## 11. Deploy
 
-- **Vercel (`web/`):** Root Directory definido como `web/`. Faz deploy a cada `git push`. Rodar `npx prisma generate` no build antes do `next build`.
+- **Vercel (`web/`):** Root Directory definido como `web/`. Faz deploy a cada `git push`. Rodar `npx prisma generate` no build antes do `next build`. (`prisma.config.ts` usa fallback vazio para `DATABASE_URL_UNPOOLED` para não quebrar `prisma generate` sem DB.)
 - **Render (`math-engine/`):** Root Directory `math-engine/`, Web Service Python com build `pip install -r requirements.txt` e start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Healthcheck em `/health`.
 - **Cold start:** o plano gratuito do Render dorme após inatividade. Mitigações: estado *"acordando o motor…"* na UI e, opcionalmente, um ping gratuito (`cron-job.org`) em `/health`.
 - **Banco:** Neon (free), com `prisma migrate deploy` executado manualmente ou no deploy usando `DATABASE_URL_UNPOOLED`.
@@ -242,6 +242,7 @@ AUTH_GOOGLE_ID=
 AUTH_GOOGLE_SECRET=
 AUTH_GITHUB_ID=
 AUTH_GITHUB_SECRET=
+IP_HASH_SALT=
 GEMINI_API_KEY=
 GEMINI_MODEL=
 MATH_ENGINE_URL=http://localhost:8000
