@@ -1,25 +1,155 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+/* Permite variantes `dark:` baseadas na classe `.dark` em <html> */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Fundação de estilos e tokens semânticos (Fase 0).
- * A identidade visual definitiva do DelHess (temas escuro e claro, paleta completa,
- * tipografia e customização shadcn/ui) será implementada na Fase 1.
+ * DelHess Design System Tokens (Fase 1)
+ * Paleta base:
+ *   Grafite profundo:   #101014
+ *   Grafite secundário: #1C1C26
+ *   Rosa intenso:       #B64D78
+ *   Rosa suave:         #D994AF
+ *   Bege rosado:        #EBD0C8
+ *   Branco suave:       #F5F3F4
  */
 :root {
+  color-scheme: light;
+
+  /* Superfícies e neutros (tema claro) */
+  --background: #f5f3f4;
+  --foreground: #17161c;
+  --surface: #ffffff;
+  --surface-subtle: #ede8ea;
+  --surface-elevated: #fcfbfc;
+  --muted-foreground: #595462;
+  --border: #ddd6da;
+  --border-strong: #c7bec4;
+
+  /* Identidade DelHess (destaques calibrados para AA+ no tema claro) */
+  --primary: #9e3c66;
+  --primary-hover: #873257;
+  --primary-foreground: #fcfbfc;
+  --accent-soft: #b64d78;
+  --accent-warm: #7a4e48;
+  --accent-warm-surface: #f2e4df;
+  --accent-tint: rgba(182, 77, 120, 0.1);
+  --ring: #9e3c66;
+
+  /* Dock / Navegação */
+  --dock-surface: rgba(255, 255, 255, 0.92);
+  --dock-border: rgba(182, 77, 120, 0.22);
+  --dock-shadow: 0 10px 30px -12px rgba(23, 22, 28, 0.16);
+
+  /* Semânticos matemáticos (distintos da paleta principal) */
+  --status-sympy: #047857;
+  --status-sympy-bg: rgba(4, 120, 87, 0.1);
+  --status-sympy-border: rgba(4, 120, 87, 0.28);
+
+  --status-ai: #1d4ed8;
+  --status-ai-bg: rgba(29, 78, 216, 0.09);
+  --status-ai-border: rgba(29, 78, 216, 0.26);
+
+  --status-numeric: #b45309;
+  --status-numeric-bg: rgba(180, 83, 9, 0.1);
+  --status-numeric-border: rgba(180, 83, 9, 0.28);
+
+  --status-error: #b91c1c;
+  --status-error-bg: rgba(185, 28, 28, 0.09);
+  --status-error-border: rgba(185, 28, 28, 0.26);
+
+  --status-unknown: #52525b;
+  --status-unknown-bg: rgba(82, 82, 91, 0.1);
+  --status-unknown-border: rgba(82, 82, 91, 0.26);
+
+  /* Dimensões estruturais */
+  --dock-width: 4.5rem;
+  --dock-expanded-width: 15.5rem;
+  --radius: 0.9rem;
+}
+
+.dark {
   color-scheme: dark;
+
+  /* Superfícies e neutros (tema escuro — identidade principal) */
   --background: #101014;
   --foreground: #f5f3f4;
   --surface: #1c1c26;
+  --surface-subtle: #16161f;
+  --surface-elevated: #232330;
+  --muted-foreground: #aba7b2;
   --border: #2c2c3a;
+  --border-strong: #404054;
+
+  /* Identidade DelHess */
+  --primary: #b64d78;
+  --primary-hover: #c95c89;
+  --primary-foreground: #f5f3f4;
+  --accent-soft: #d994af;
+  --accent-warm: #ebd0c8;
+  --accent-warm-surface: rgba(235, 208, 200, 0.09);
+  --accent-tint: rgba(182, 77, 120, 0.16);
+  --ring: #d994af;
+
+  /* Dock / Navegação */
+  --dock-surface: rgba(28, 28, 38, 0.92);
+  --dock-border: rgba(217, 148, 175, 0.22);
+  --dock-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
+
+  /* Semânticos matemáticos (distintos da paleta principal) */
+  --status-sympy: #34d399;
+  --status-sympy-bg: rgba(52, 211, 153, 0.12);
+  --status-sympy-border: rgba(52, 211, 153, 0.3);
+
+  --status-ai: #7aa7f5;
+  --status-ai-bg: rgba(122, 167, 245, 0.12);
+  --status-ai-border: rgba(122, 167, 245, 0.3);
+
+  --status-numeric: #f5b951;
+  --status-numeric-bg: rgba(245, 185, 81, 0.12);
+  --status-numeric-border: rgba(245, 185, 81, 0.3);
+
+  --status-error: #f87171;
+  --status-error-bg: rgba(248, 113, 113, 0.12);
+  --status-error-border: rgba(248, 113, 113, 0.32);
+
+  --status-unknown: #b4b4bd;
+  --status-unknown-bg: rgba(180, 180, 189, 0.12);
+  --status-unknown-border: rgba(180, 180, 189, 0.28);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-warm: var(--accent-warm);
+  --color-accent-warm-surface: var(--accent-warm-surface);
+  --color-accent-tint: var(--accent-tint);
+  --color-ring: var(--ring);
+
+  --color-status-sympy: var(--status-sympy);
+  --color-status-ai: var(--status-ai);
+  --color-status-numeric: var(--status-numeric);
+  --color-status-error: var(--status-error);
+  --color-status-unknown: var(--status-unknown);
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
+/* Base global e acessibilidade */
 html,
 body {
   min-height: 100%;
@@ -28,6 +158,164 @@ body {
 }
 
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Foco visível consistente para navegação por teclado */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Scrollbar sutil alinhada aos tokens */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Gradiente discreto de marca (uso pontual em destaques) */
+.delhess-accent-gradient {
+  background-image: linear-gradient(120deg, #b64d78 0%, #d994af 55%, #ebd0c8 100%);
+}
+
+.delhess-accent-text {
+  background-image: linear-gradient(120deg, #9e3c66 0%, #b64d78 60%, #7a4e48 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .delhess-accent-text {
+  background-image: linear-gradient(120deg, #d994af 0%, #ebd0c8 100%);
+}
+
+/* Oculta barra de rolagem visual mantendo scroll por toque/mouse */
+.delhess-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.delhess-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Container seguro para equações KaTeX extensas (sem overflow global) */
+.delhess-math-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-block: 0.2rem;
+}
+
+.delhess-math-scroll .katex-display {
+  margin: 0.35rem 0;
+  text-align: left;
+}
+
+.delhess-math-scroll .katex-display > .katex {
+  white-space: nowrap;
+}
+
+/* Personalização discreta do MathLive harmonizada aos temas claro/escuro */
+math-field.delhess-math-field {
+  display: block;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+  color: var(--foreground);
+  font-size: clamp(1.05rem, 2.5vw, 1.3rem);
+  --caret-color: var(--primary);
+  --selection-background-color: var(--accent-tint);
+  --selection-color: var(--foreground);
+  --contains-highlight-background-color: var(--accent-tint);
+  --smart-fence-opacity: 0.55;
+  --keycap-background: var(--surface);
+  --keycap-text: var(--foreground);
+  --keyboard-background: var(--surface-elevated);
+  --keyboard-border: 1px solid var(--border);
+  --primary-accent-color: var(--primary);
+  --primary-accent-light: var(--accent-soft);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+math-field.delhess-math-field:focus-within {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+/* Slider acessível para toque (preparação para gráficos/labs da Fase 4) */
+input[type="range"].delhess-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 2.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].delhess-slider::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--border-strong);
+}
+
+input[type="range"].delhess-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: -0.49rem;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 2px solid var(--surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+input[type="range"].delhess-slider::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--border-strong);
+}
+
+input[type="range"].delhess-slider::-moz-range-thumb {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 2px solid var(--surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+/* Respeito a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Base para impressão (Cola de Prova na Fase 8) */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
 }
