@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Moon,
+  Search,
   Sun,
   UserRound,
 } from "lucide-react";
@@ -29,6 +30,7 @@ const GROUP_ORDER: NavGroup[] = ["core", "study", "reference"];
 interface SidebarDockProps {
   expanded: boolean;
   onToggleExpanded: () => void;
+  onOpenSearch: () => void;
 }
 
 function isRouteActive(pathname: string, href: string) {
@@ -104,7 +106,7 @@ function DockLink({
  * Topo e rodapé permanecem fixos; apenas os módulos rolam internamente sem scrollbar visual.
  * Os tooltips são renderizados via Portal Radix, portanto não são cortados pela cápsula.
  */
-export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
+export function SidebarDock({ expanded, onToggleExpanded, onOpenSearch }: SidebarDockProps) {
   const pathname = usePathname();
   const { theme, mounted, toggleTheme } = useTheme();
   const isDark = mounted ? theme === "dark" : true;
@@ -157,6 +159,19 @@ export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
               expanded ? "mx-2" : "w-7",
             )}
           />
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            aria-label="Abrir pesquisa global"
+            className={cn(
+              "flex min-h-11 shrink-0 items-center rounded-full text-muted-foreground transition-colors hover:bg-accent-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              expanded ? "w-full gap-3 px-3" : "size-11 justify-center",
+            )}
+          >
+            <Search aria-hidden="true" className="size-[1.15rem] shrink-0" />
+            {expanded && <span className="flex-1 text-left text-sm font-medium">Pesquisar</span>}
+            {expanded && <kbd className="font-mono text-[10px] text-muted-foreground">⌘K</kbd>}
+          </button>
         </div>
 
         {/* Região central rolável (scrollbar oculta visualmente, scroll preservado) */}

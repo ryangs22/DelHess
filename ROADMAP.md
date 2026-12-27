@@ -6,6 +6,25 @@ O MVP (ver [ARCHITECTURE.md](./ARCHITECTURE.md)) é propositalmente enxuto. Este
 
 **Esforço:** 🟢 pequeno (1–3 dias) · 🟡 médio (1–2 semanas) · 🔴 grande (2+ semanas)
 
+## Sequência de desenvolvimento do MVP
+
+Esta sequência sincroniza o roadmap com a execução atual. As fases 0 e 1 estão concluídas; os itens abaixo continuam sendo planejamento posterior às fases ativas. A fase de visualização originalmente referida como Fase 2 passa a ser Fase 4, após o motor independente e sua integração à calculadora.
+
+| Fase | Escopo | Estado |
+| :--- | :--- | :--- |
+| **0 — Fundação** | Configuração e infraestrutura inicial do projeto | Concluída |
+| **1 — Interface** | Identidade visual, responsividade, navegação, componentes matemáticos e interfaces demonstrativas | Concluída; previews não são funcionalidades conectadas |
+| **2 — Motor matemático** | Serviço independente FastAPI + SymPy, parser, solvers, segurança e testes | Em execução |
+| **3 — Calculadora integrada** | Integração do frontend com o motor, resultados, passos e histórico | Planejada |
+| **4 — Visual** | Estúdio 2D/3D, permalinks e laboratórios | Planejada |
+| **5 — IA verificada** | Tutor Gemini com ferramentas simbólicas e cota diária | Planejada |
+| **6 — Corretor + Caderno de Erros** | Verificação de passos, dicas e SM-2 | Planejada |
+| **7 — Acabamento** | Pegadinhas, formulário, dashboard, aulas e demo | Planejada |
+
+Os itens numerados abaixo mantêm sua ordem e conteúdo. Suas dependências devem ser lidas considerando as novas fases acima; funcionalidades futuras e a expansão curricular continuam fora do escopo imediato do MVP.
+
+A pesquisa global contextual é transversal à interface: usa catálogo local modular, não altera a ordem nem antecipa os módulos matemáticos deste roadmap. Cada resultado deve refletir a disponibilidade real da rota ou ferramenta correspondente.
+
 ---
 
 ## Visão Geral

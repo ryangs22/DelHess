@@ -1,0 +1,55 @@
+import { Calculator, Sigma, Waves } from "lucide-react";
+import type { SearchFeature } from "../types";
+
+export const calculatorFeatures: SearchFeature[] = [
+  {
+    id: "calculator-derivative",
+    title: "Calcular derivada",
+    description: "Abre o preview da calculadora; o cálculo ainda não está conectado.",
+    moduleId: "calculator",
+    conceptIds: ["calculus.derivative"],
+    destination: { pathname: "/calculator" },
+    icon: Calculator,
+    availability: "preview",
+  },
+  {
+    id: "calculator-partial-derivative",
+    title: "Calcular derivada parcial",
+    description: "Abre o preview da calculadora; o cálculo ainda não está conectado.",
+    moduleId: "calculator",
+    conceptIds: ["calculus.derivative.partial"],
+    destination: { pathname: "/calculator" },
+    icon: Calculator,
+    availability: "preview",
+  },
+  {
+    id: "calculator-partial-second",
+    title: "Calcular derivada parcial de segunda ordem",
+    description: "A integração dessa operação à calculadora está planejada.",
+    moduleId: "calculator",
+    conceptIds: ["calculus.derivative.partial.second-order", "calculus.derivative.partial.second-order.hessian"],
+    destination: { pathname: "/calculator" },
+    icon: Calculator,
+    availability: "preview",
+  },
+  {
+    id: "calculator-limit",
+    title: "Calcular limite",
+    description: "Abre o preview da calculadora; o cálculo ainda não está conectado.",
+    moduleId: "calculator",
+    conceptIds: ["calculus.limit"],
+    destination: { pathname: "/calculator" },
+    icon: Waves,
+    availability: "preview",
+  },
+  {
+    id: "calculator-integral",
+    title: "Calcular integral",
+    description: "Abre o preview da calculadora; o cálculo ainda não está conectado.",
+    moduleId: "calculator",
+    conceptIds: ["calculus.integral"],
+    destination: { pathname: "/calculator" },
+    icon: Sigma,
+    availability: "preview",
+  },
+];

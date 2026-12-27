@@ -61,8 +61,10 @@ IAs generativas erram conta. Em Cálculo, um sinal trocado invalida a questão i
 
 ## ✨ Funcionalidades (MVP)
 
-**1. 🧮 Calculadora Simbólica com Passos:**
-Limites, derivadas (simples, implícitas e parciais), gradiente, Hessiana, integrais (indefinidas, definidas e múltiplas) e séries de Taylor/Maclaurin. Entrada via teclado matemático visual (MathLive), saída em LaTeX com passos, selo de verificação, permalink e botão de copiar como LaTeX ou código SymPy.
+Os itens abaixo descrevem o escopo planejado do MVP. A interface atual contém previews e estruturas demonstrativas; isso não implica que as funcionalidades estejam conectadas ou implementadas. O estado e a sequência de entrega estão em [ARCHITECTURE.md](./ARCHITECTURE.md).
+
+**1. 🧮 Calculadora Simbólica com Passos (interface demonstrativa da Fase 1):**
+O escopo planejado inclui limites, derivadas (simples, implícitas e parciais), gradiente, Hessiana, integrais (indefinidas, definidas e múltiplas) e séries de Taylor/Maclaurin. A integração da interface com o motor ocorre na Fase 3; a existência do preview não indica cálculo real conectado.
 
 **2. 📐 Estúdio de Gráficos 2D & 3D:**
 Funções, curvas paramétricas e polares, superfícies `z = f(x, y)`, curvas de nível, plano tangente e campos vetoriais, com sliders fluidos avaliados direto no navegador e link compartilhável.
@@ -95,6 +97,10 @@ Aulas concluídas, erros agrupados por categoria e revisões pendentes.
 ---
 
 ## 📄 Documentação
+
+**Sequência de desenvolvimento:** Fase 0 — Fundação (concluída); Fase 1 — Interface e previews (concluída); Fase 2 — Motor matemático independente; Fase 3 — Integração da calculadora; Fase 4 — Visual; Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP. Consulte a arquitetura para escopo e dependências de cada fase.
+
+A interface também oferece pesquisa global local, sem IA, com autocomplete e correspondência aproximada. Os resultados mostram se cada destino está disponível, é preview ou ainda está planejado.
 
 - **[ARCHITECTURE.md](./ARCHITECTURE.md):** arquitetura `web/` + `math-engine/`, fluxos, segurança, deploy e pontos de extensão.
 - **[ROADMAP.md](./ROADMAP.md):** próximas funcionalidades (Corretor por foto, EDOs/Laplace/Fourier, Regiões 3D, Comparador de Métodos, Gerador de Exercícios e Modo Simulado).

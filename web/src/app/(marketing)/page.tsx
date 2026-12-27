@@ -25,6 +25,7 @@ import {
   VectorFlowArt,
 } from "@/components/marketing/MathArtworks";
 import { NAV_ITEMS } from "@/lib/navigation";
+import { SearchPanel } from "@/components/search/SearchPanel";
 
 export default function LandingPage() {
   return (
@@ -33,7 +34,7 @@ export default function LandingPage() {
       <section className="relative overflow-hidden border-b border-border/70">
         <TopographicContourArt />
         <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-12 lg:px-10 lg:py-24 2xl:max-w-[1680px]">
-          <div className="max-w-2xl space-y-6">
+          <div className="min-w-0 max-w-2xl space-y-6">
             <Badge variant="default" className="px-3 py-1">
               <span
                 aria-hidden="true"
@@ -43,7 +44,7 @@ export default function LandingPage() {
             </Badge>
 
             <div className="space-y-4">
-              <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[3.55rem]">
+              <h1 className="max-w-full text-4xl font-semibold leading-[1.06] tracking-[-0.025em] text-foreground [overflow-wrap:anywhere] sm:text-5xl lg:text-[3.55rem]">
                 <span className="font-serif italic font-normal text-accent-soft">
                   Do limite
                 </span>{" "}
@@ -58,7 +59,7 @@ export default function LandingPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button asChild size="lg" className="rounded-full">
+              <Button asChild size="lg" className="w-full justify-center rounded-full sm:w-auto">
                 <Link href="/calculator">
                   <Calculator className="size-4" />
                   <span>Explorar preview da Calculadora</span>
@@ -73,6 +74,13 @@ export default function LandingPage() {
               >
                 <a href="#ferramentas">Ver módulos do MVP</a>
               </Button>
+            </div>
+
+            <div className="space-y-2 pt-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.13em] text-muted-foreground">
+                Encontre conceitos e ferramentas
+              </p>
+              <SearchPanel inputId="landing-delhess-search" />
             </div>
 
             <p className="text-xs text-muted-foreground">

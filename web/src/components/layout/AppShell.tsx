@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { SidebarDock } from "@/components/layout/SidebarDock";
 import { MobileBottomBar } from "@/components/layout/MobileBottomBar";
 import { cn } from "@/lib/utils";
+import { Search } from "lucide-react";
+import { GlobalSearchDialog } from "@/components/search/GlobalSearchDialog";
 
 /**
  * Shell compartilhado pelas áreas internas `(app)`.
@@ -14,18 +16,44 @@ import { cn } from "@/lib/utils";
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      const target = event.target;
+      const active = document.activeElement;
+      const isEditing = (element: Element | null) =>
+        element instanceof HTMLElement &&
+        (element.closest("math-field") || element.isContentEditable || element.matches("input, textarea, select"));
+      if (isEditing(target instanceof Element ? target : null) || isEditing(active)) return;
+      event.preventDefault();
+      setSearchOpen(true);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <SidebarDock
         expanded={dockExpanded}
         onToggleExpanded={() => setDockExpanded((prev) => !prev)}
+        onOpenSearch={() => setSearchOpen(true)}
       />
 
       {/* Barra superior compacta exclusiva do mobile/tablet */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/80 bg-background/90 px-4 backdrop-blur-md lg:hidden">
         <BrandMark />
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Abrir pesquisa global"
+            className="inline-flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-accent-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Search aria-hidden="true" className="size-4" />
+          </button>
           <Link
             href="/"
             className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -50,6 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <MobileBottomBar />
+      <GlobalSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 }

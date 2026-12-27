@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test:search": "node scripts/search-regression.cjs",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate"
   },
@@ -21,6 +22,7 @@
     "@radix-ui/react-tooltip": "^1.5.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fuse.js": "^7.5.0",
     "katex": "^0.19.4",
     "lucide-react": "^1.96.0",
     "mathlive": "^0.111.4",

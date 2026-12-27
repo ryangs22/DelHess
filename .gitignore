@@ -40,6 +40,7 @@ __pycache__/
 dist/
 *.egg-info/
 .venv/
+.venv313/
 venv/
 ENV/
 env/
@@ -56,6 +57,8 @@ htmlcov/
 
 # ── Chaves, sistema e editores ──
 *.pem
+/edge-search-profile/
+/edge-search-profile-wide/
 .DS_Store
 Thumbs.db
 Desktop.ini

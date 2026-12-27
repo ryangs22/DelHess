@@ -19,6 +19,8 @@ Regras derivadas:
 
 ## 2. Escopo do MVP
 
+Esta seção registra o escopo-alvo, não um inventário do que já está concluído. Previews e interfaces demonstrativas não contam como funcionalidades conectadas; consulte a seção 13 para a sequência e o estado das fases.
+
 | # | Feature | Depende de |
 | :- | :--- | :--- |
 | **1** | Calculadora simbólica com passos | `math-engine/` (SymPy) |
@@ -208,6 +210,8 @@ Completa em `web/prisma/schema.prisma`. São **11 modelos**:
 - `POST /verify/{equivalence,steps}`
 - `GET /health`
 
+Na Fase 2, o serviço é implementado e validado de forma independente; as interfaces web demonstrativas da Fase 1 não chamam essas rotas. A Fase 3 conecta a calculadora ao motor.
+
 ---
 
 ## 10. Segurança e Robustez
@@ -260,12 +264,14 @@ MAX_EXPR_LENGTH=500
 
 ## 13. Roadmap de Construção do MVP
 
-1. **Fase 0 — Fundação:** repositório, Neon + Prisma 7 (`prisma.config.ts` + `@prisma/adapter-neon@7`), Auth.js, layout base e deploy "hello world" nos dois serviços.
-2. **Fase 1 — Motor + Calculadora:** FastAPI + SymPy (derivadas, limites, integrais) com parser seguro, timeout em subprocesso e `pytest`; Calculadora com MathLive + KaTeX; histórico.
-3. **Fase 2 — Visual:** Estúdio de gráficos 2D/3D, permalinks e os 3 laboratórios.
-4. **Fase 3 — IA verificada:** Tutor com *tool calling*, selos ✅/💬 e cota diária.
-5. **Fase 4 — Corretor + Caderno de Erros:** `step_checker`, dicas e SM-2.
-6. **Fase 5 — Acabamento:** Pegadinhas, Formulário + Cola de Prova, Dashboard, 5–8 aulas, README com GIFs e demo no ar.
+1. **Fase 0 — Fundação (concluída):** repositório, Neon + Prisma 7 (`prisma.config.ts` + `@prisma/adapter-neon@7`), Auth.js, configuração e infraestrutura inicial dos serviços.
+2. **Fase 1 — Interface (concluída):** identidade visual, responsividade, navegação, componentes matemáticos e interfaces demonstrativas do MVP. Previews não representam funcionalidades conectadas ou implementadas no backend.
+3. **Fase 2 — Motor matemático independente (em execução):** FastAPI + SymPy, configuração, schemas, parser seguro, solvers, isolamento com timeout e testes. Não inclui integração da calculadora web.
+4. **Fase 3 — Calculadora integrada:** conectar MathLive/KaTeX ao serviço, contratos da API web, histórico e apresentação de resultados/etapas; preservar resultados exatos, estados `unknown` e rótulos de verificação.
+5. **Fase 4 — Visual:** Estúdio de gráficos 2D/3D, permalinks e os três laboratórios, com avaliação client-side onde previsto.
+6. **Fase 5 — IA verificada:** Tutor Gemini com *tool calling* para o motor, selos ✅/💬 e cota diária.
+7. **Fase 6 — Corretor + Caderno de Erros:** `step_checker`, dicas, persistência e revisão SM-2.
+8. **Fase 7 — Acabamento do MVP:** Pegadinhas, Formulário + Cola de Prova, Dashboard, 5–8 aulas, README com GIFs e demo no ar.
 
 Depois do MVP, siga o [ROADMAP.md](./ROADMAP.md).
 
@@ -305,4 +311,14 @@ O catálogo futuro previsto inclui:
 
 Ferramentas especializadas futuras podem incluir análise de convergência, visualização de sólidos e coordenadas, campos de direções, decomposição em séries e apoio a sistemas diferenciais. Devem ser módulos independentes associados a tópicos, sem concentrar toda a interação na calculadora genérica. Cada ferramenta deve declarar entradas, saídas, limites e capacidades de visualização. Usar contratos tipados e validação nas fronteiras; manter cálculos simbólicos no serviço matemático, com resultados verificáveis, e permitir visualizações no navegador quando apropriado. Novas ferramentas do tutor só devem ser adicionadas com contratos validados e origem dos resultados identificada.
 
-Novos solvers, rotas e componentes visuais devem seguir os pontos de extensão da seção 15, favorecendo composição de capacidades pequenas e conteúdo versionado. Alterações no schema só devem ser consideradas quando existir requisito persistente que não possa ser atendido pelo conteúdo e pelos modelos existentes. Essas diretrizes não ampliam o MVP nem autorizam implementação durante a Fase 1.
+Novos solvers, rotas e componentes visuais devem seguir os pontos de extensão da seção 15, favorecendo composição de capacidades pequenas e conteúdo versionado. Alterações no schema só devem ser consideradas quando existir requisito persistente que não possa ser atendido pelo conteúdo e pelos modelos existentes. Essas diretrizes não ampliam o MVP.
+
+## 17. Pesquisa Global Contextual
+
+A pesquisa é um recurso local e determinístico da interface, independente de IA, banco de dados e serviços externos. `web/src/lib/search/` mantém registros separados e fortemente tipados: conceitos matemáticos, módulos e funcionalidades. Cada conceito tem ID estável, nome canônico, aliases, abreviações, símbolos e, quando aplicável, um `parentId` para representar a hierarquia curricular. Cada funcionalidade tem ID estável, título, descrição curta, módulo, IDs dos conceitos relacionados, destino de navegação, ícone e disponibilidade (`available`, `preview` ou `planned`). Os termos de um conceito são registrados uma vez e compartilhados por todas as funcionalidades associadas; não se devem criar combinações manuais de frases pesquisáveis para cada ferramenta.
+
+O mecanismo percorre etapas determinísticas: nome canônico exato, alias exato, prefixo para autocomplete, combinação de palavras relevantes e, por último, tolerância conservadora a erros com Fuse.js sobre o catálogo de conceitos. O Fuse é auxiliar e não indexa descrições genéricas de funcionalidades. Uma correspondência precisa de conceito é expandida apenas aos subconceitos relacionados na hierarquia, e os resultados vêm exclusivamente de funcionalidades associadas a esses IDs; a lista não é preenchida com conceitos alheios. Quando não há correspondência confiável, a pesquisa retorna estado vazio. Normalização ignora capitalização, acentos e espaços excedentes.
+
+A interface agrupa resultados por módulo e sempre exibe a disponibilidade. Destinos são declarados com rota e parâmetros tipados e devem apontar somente para rotas existentes. Operações sem contrato real levam à tela identificada como preview; itens planejados podem ser encontrados, mas não podem simular operação nem criar links quebrados. Novos conceitos e funcionalidades entram nos registros modulares e se conectam por IDs, sem alterações no mecanismo central. Testes de regressão cobrem relevância, exclusão de falsos positivos, aliases, acentos, typos, estados e destinos.
+
+A mesma experiência é usada no Hero e na área autenticada/interna. A pesquisa global abre por botão e por Ctrl+K/Cmd+K; o atalho não intercepta edição em inputs, áreas de texto, conteúdo editável ou MathLive. O diálogo mantém foco modal e suporte a setas, Enter e Esc. Novos registros são adicionados aos módulos do catálogo sem alterar o mecanismo de pesquisa.

@@ -170,6 +170,15 @@ body {
   outline-offset: 2px;
 }
 
+/* Utilities Tailwind em camadas não vencem o :focus-visible global fora de camada. */
+.delhess-search-input:focus,
+.delhess-search-input:focus-visible {
+  outline: none;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
 /* Scrollbar sutil alinhada aos tokens */
 * {
   scrollbar-width: thin;
@@ -200,6 +209,25 @@ body {
 
 .delhess-no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Scroll da lista de pesquisa: discreto, temático e ainda visível para orientar. */
+.delhess-search-results {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.delhess-search-results::-webkit-scrollbar {
+  width: 0.3125rem;
+}
+
+.delhess-search-results::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.delhess-search-results::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--border-strong);
 }
 
 /* Container seguro para equações KaTeX extensas (sem overflow global) */
