@@ -33,6 +33,8 @@ const sheetVariants = cva(
       side: {
         bottom:
           "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-3xl border-t pb-[max(1rem,env(safe-area-inset-bottom))]",
+        center:
+          "top-1/2 left-1/2 h-[min(82dvh,48rem)] w-[min(92vw,64rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border",
         left: "inset-y-0 left-0 h-dvh w-[min(86vw,22rem)] border-r pl-[env(safe-area-inset-left)]",
         right:
           "inset-y-0 right-0 h-dvh w-[min(86vw,24rem)] border-l pr-[env(safe-area-inset-right)]",
@@ -59,9 +61,6 @@ const SheetContent = React.forwardRef<
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
-      {side === "bottom" && (
-        <div className="mx-auto mt-3 mb-1 h-1 w-10 shrink-0 rounded-full bg-border-strong" />
-      )}
       {children}
       <DialogPrimitive.Close
         aria-label="Fechar painel"

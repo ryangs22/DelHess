@@ -185,6 +185,7 @@ export function CalculatorPreview() {
                 <MathInput
                   value={latex}
                   onChange={setLatex}
+                  contextOperation={operation}
                   label="Expressão de entrada (MathLive)"
                 />
 

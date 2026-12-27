@@ -144,7 +144,7 @@
   --color-status-error: var(--status-error);
   --color-status-unknown: var(--status-unknown);
 
-  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-geist), system-ui, -apple-system, sans-serif;
   --font-serif: var(--font-source-serif), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
@@ -220,17 +220,24 @@ body {
   white-space: nowrap;
 }
 
-/* Personalização discreta do MathLive harmonizada aos temas claro/escuro */
+/* Personalização do MathLive harmonizada aos temas claro/escuro do DelHess */
 math-field.delhess-math-field {
   display: block;
   width: 100%;
-  min-height: 3.5rem;
-  padding: 0.75rem 1rem;
+  min-height: 3.75rem;
+  padding: 0.78rem 1rem;
   border-radius: 0.85rem;
   border: 1px solid var(--border);
   background-color: var(--surface-subtle);
   color: var(--foreground);
   font-size: clamp(1.05rem, 2.5vw, 1.3rem);
+  /* Matiz ~335° alinhada ao rosa DelHess (#B64D78), eliminando o azul padrão */
+  --hue: 335;
+  --primary: var(--primary);
+  --primary-color: var(--primary);
+  --primary-color-light: var(--accent-soft);
+  --primary-color-dark: var(--primary-hover);
+  --accent-color: var(--primary);
   --caret-color: var(--primary);
   --selection-background-color: var(--accent-tint);
   --selection-color: var(--foreground);
@@ -238,11 +245,39 @@ math-field.delhess-math-field {
   --smart-fence-opacity: 0.55;
   --keycap-background: var(--surface);
   --keycap-text: var(--foreground);
+  --keycap-primary-background: var(--primary);
+  --keycap-primary-background-hover: var(--primary-hover);
+  --keycap-primary-text: var(--primary-foreground);
+  --keyboard-accent-color: var(--primary);
   --keyboard-background: var(--surface-elevated);
   --keyboard-border: 1px solid var(--border);
-  --primary-accent-color: var(--primary);
-  --primary-accent-light: var(--accent-soft);
+  --keyboard-toolbar-text: var(--muted-foreground);
+  --keyboard-toolbar-text-active: var(--primary);
+  --ui-menu-bg: var(--surface-elevated);
+  --ui-menu-text: var(--foreground);
+  --ui-menu-bg-hover: var(--accent-tint);
+  --ui-menu-text-hover: var(--foreground);
+  --ui-menu-divider: var(--border);
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+/* O texto de ajuda ocupa apenas a área de edição; os controles nativos ficam livres à direita. */
+.delhess-math-placeholder {
+  max-width: calc(100% - 4.5rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+math-field.delhess-math-field::part(virtual-keyboard-toggle),
+math-field.delhess-math-field::part(menu-toggle) {
+  color: var(--muted-foreground);
+  transition: color 150ms ease;
+}
+
+math-field.delhess-math-field::part(virtual-keyboard-toggle):hover,
+math-field.delhess-math-field::part(menu-toggle):hover {
+  color: var(--accent-soft);
 }
 
 math-field.delhess-math-field:focus-within {

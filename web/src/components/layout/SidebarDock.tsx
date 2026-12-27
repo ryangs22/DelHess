@@ -15,6 +15,7 @@ import {
   type NavItem,
 } from "@/lib/navigation";
 import { useTheme } from "@/components/providers/ThemeProvider";
+import { NablaIcon } from "@/components/icons/NablaIcon";
 import {
   Tooltip,
   TooltipContent,
@@ -51,10 +52,8 @@ function DockLink({
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex min-h-11 items-center rounded-full transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        expanded
-          ? "w-full gap-3 px-3"
-          : "size-11 justify-center",
+        "group relative flex min-h-11 shrink-0 items-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        expanded ? "w-full gap-3 px-3" : "size-11 justify-center",
         active
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:bg-accent-tint hover:text-foreground",
@@ -102,7 +101,8 @@ function DockLink({
 
 /**
  * Navegação lateral em formato de pílula (dock vertical) para telas largas (>= lg).
- * Permanece fixa junto à borda esquerda sem ocupar uma coluna inteira.
+ * Topo e rodapé permanecem fixos; apenas os módulos rolam internamente sem scrollbar visual.
+ * Os tooltips são renderizados via Portal Radix, portanto não são cortados pela cápsula.
  */
 export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
   const pathname = usePathname();
@@ -115,53 +115,74 @@ export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
         aria-label="Navegação principal"
         className={cn(
           "fixed top-1/2 left-4 z-40 hidden -translate-y-1/2 lg:flex",
-          "max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto overflow-x-hidden",
-          "border border-[var(--dock-border)] bg-[var(--dock-surface)] py-3 shadow-[var(--dock-shadow)] backdrop-blur-md",
+          "max-h-[calc(100dvh-2rem)] flex-col overflow-hidden",
+          "border border-[var(--dock-border)] bg-[var(--dock-surface)] py-2.5 shadow-[var(--dock-shadow)] backdrop-blur-md",
           "transition-[width,border-radius,padding] duration-200 ease-out",
           expanded
             ? "w-[15rem] rounded-[2rem] px-3"
-            : "w-[4.25rem] items-center rounded-full px-2",
+            : "w-[4.25rem] items-center rounded-[2.25rem] px-2",
         )}
       >
-        {/* Marca */}
-        <Link
-          href="/"
-          aria-label="DelHess — Ir para a página inicial"
+        {/* Topo fixo: marca */}
+        <div
           className={cn(
-            "mb-2 flex min-h-11 shrink-0 items-center rounded-full transition-colors hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            expanded ? "w-full gap-2.5 px-2.5" : "size-11 justify-center",
+            "flex shrink-0 flex-col",
+            expanded ? "w-full" : "items-center",
           )}
         >
-          <span
-            aria-hidden="true"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-accent-soft/40 bg-accent-tint font-serif text-base font-semibold leading-none text-accent-soft"
+          <Link
+            href="/"
+            aria-label="DelHess — Ir para a página inicial"
+            className={cn(
+              "flex min-h-11 shrink-0 items-center rounded-full transition-colors hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              expanded ? "w-full gap-2.5 px-2.5" : "size-11 justify-center",
+            )}
           >
-            ∇
-          </span>
-          {expanded && (
-            <span className="truncate text-sm font-semibold tracking-tight text-foreground">
-              Del<span className="text-accent-soft">Hess</span>
+            <span
+              aria-hidden="true"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-accent-soft/40 bg-accent-tint text-accent-soft"
+            >
+              <NablaIcon className="size-[1.05rem]" />
             </span>
+            {expanded && (
+              <span className="truncate text-sm font-semibold tracking-tight text-foreground">
+                Del<span className="text-accent-soft">Hess</span>
+              </span>
+            )}
+          </Link>
+          <div
+            role="separator"
+            className={cn(
+              "my-1.5 h-px shrink-0 bg-border/80",
+              expanded ? "mx-2" : "w-7",
+            )}
+          />
+        </div>
+
+        {/* Região central rolável (scrollbar oculta visualmente, scroll preservado) */}
+        <nav
+          aria-label="Módulos"
+          className={cn(
+            "delhess-no-scrollbar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden py-1",
+            expanded ? "w-full" : "w-full items-center",
           )}
-        </Link>
-
-        <div className="my-1 h-px w-8 shrink-0 self-center bg-border/80" />
-
-        {/* Grupos de módulos */}
-        <nav className={cn("flex flex-col gap-1 py-1", expanded && "w-full")}>
+        >
           {GROUP_ORDER.map((group, groupIndex) => {
             const items = NAV_ITEMS.filter((item) => item.group === group);
             return (
               <div
                 key={group}
-                className={cn("flex flex-col gap-1", expanded && "w-full")}
+                className={cn(
+                  "flex flex-col gap-1",
+                  expanded ? "w-full" : "items-center",
+                )}
               >
                 {groupIndex > 0 && (
                   <div
                     role="separator"
                     className={cn(
                       "my-1.5 h-px shrink-0 bg-border/80",
-                      expanded ? "mx-2" : "mx-auto w-7",
+                      expanded ? "mx-2" : "w-7",
                     )}
                   />
                 )}
@@ -178,21 +199,21 @@ export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
           })}
         </nav>
 
-        <div
-          role="separator"
-          className={cn(
-            "my-1.5 h-px shrink-0 bg-border/80",
-            expanded ? "mx-2" : "mx-auto w-7",
-          )}
-        />
-
-        {/* Controles inferiores: tema, conta (Fase 5) e expansão */}
+        {/* Rodapé fixo: tema, conta (Fase 5) e expansão */}
         <div
           className={cn(
-            "mt-auto flex flex-col gap-1 pt-1",
+            "flex shrink-0 flex-col gap-1 pt-1",
             expanded ? "w-full" : "items-center",
           )}
         >
+          <div
+            role="separator"
+            className={cn(
+              "my-1 h-px shrink-0 bg-border/80",
+              expanded ? "mx-2" : "w-7",
+            )}
+          />
+
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -200,8 +221,10 @@ export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
                 onClick={toggleTheme}
                 aria-label={isDark ? "Ativar tema claro" : "Ativar tema escuro"}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center rounded-full text-muted-foreground transition-colors hover:bg-accent-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  expanded ? "w-full gap-3 px-3 text-sm font-medium" : "size-11 justify-center",
+                  "flex min-h-11 shrink-0 cursor-pointer items-center rounded-full text-muted-foreground transition-colors hover:bg-accent-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  expanded
+                    ? "w-full gap-3 px-3 text-sm font-medium"
+                    : "size-11 justify-center",
                 )}
               >
                 {isDark ? (
@@ -229,8 +252,10 @@ export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
                 role="status"
                 aria-label="Conta — disponível na Fase 5"
                 className={cn(
-                  "flex min-h-11 items-center rounded-full text-muted-foreground/60",
-                  expanded ? "w-full gap-3 px-3 text-sm" : "size-11 justify-center",
+                  "flex min-h-11 shrink-0 items-center rounded-full text-muted-foreground/60",
+                  expanded
+                    ? "w-full gap-3 px-3 text-sm"
+                    : "size-11 justify-center",
                 )}
               >
                 <UserRound className="size-[1.1rem] shrink-0" />
@@ -254,8 +279,10 @@ export function SidebarDock({ expanded, onToggleExpanded }: SidebarDockProps) {
                 aria-label={expanded ? "Recolher navegação" : "Expandir navegação"}
                 aria-expanded={expanded}
                 className={cn(
-                  "flex min-h-10 cursor-pointer items-center rounded-full border border-border/80 bg-surface-subtle/70 text-muted-foreground transition-colors hover:border-accent-soft/40 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  expanded ? "w-full justify-between px-3 text-xs font-medium" : "size-10 justify-center",
+                  "flex min-h-10 shrink-0 cursor-pointer items-center rounded-full border border-border/80 bg-surface-subtle/70 text-muted-foreground transition-colors hover:border-accent-soft/40 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  expanded
+                    ? "w-full justify-between px-3 text-xs font-medium"
+                    : "size-10 justify-center",
                 )}
               >
                 {expanded && <span>Recolher</span>}

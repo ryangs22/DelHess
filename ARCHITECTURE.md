@@ -292,3 +292,17 @@ Depois do MVP, siga o [ROADMAP.md](./ROADMAP.md).
 | Nova aula / fórmula / pegadinha | Arquivo em `web/content/` |
 | Nova tabela (ex.: simulados) | Novo model em `web/prisma/schema.prisma` + `prisma migrate` |
 | Nova checagem da IA | Nova tool em `web/src/lib/ai.ts` apontando para `/verify/*` |
+## 16. Expansão Curricular e Extensibilidade Futura
+
+A expansão curricular é planejamento posterior ao MVP. A organização deve admitir variações entre instituições sem prender os tópicos a uma única sequência; tópicos devem usar identificadores estáveis para progresso e associação a ferramentas, com unidades de conteúdo versionadas em `web/content/`.
+
+O catálogo futuro previsto inclui:
+
+- **Cálculo I:** limites laterais, infinitos e no infinito; continuidade; assíntotas; teoremas de limites e continuidade; derivada da inversa; máximos e mínimos; concavidade; inflexão; otimização.
+- **Cálculo II:** técnicas de integração; integrais impróprias; sólidos de revolução; sequências; séries e testes de convergência.
+- **Cálculo III:** cálculo multivariável; multiplicadores de Lagrange; integrais múltiplas; campos vetoriais; teoremas de Green, Gauss e Stokes.
+- **Cálculo IV e conteúdos avançados:** EDOs; sistemas diferenciais; transformadas de Laplace e Fourier; séries de Fourier; introdução às EDPs.
+
+Ferramentas especializadas futuras podem incluir análise de convergência, visualização de sólidos e coordenadas, campos de direções, decomposição em séries e apoio a sistemas diferenciais. Devem ser módulos independentes associados a tópicos, sem concentrar toda a interação na calculadora genérica. Cada ferramenta deve declarar entradas, saídas, limites e capacidades de visualização. Usar contratos tipados e validação nas fronteiras; manter cálculos simbólicos no serviço matemático, com resultados verificáveis, e permitir visualizações no navegador quando apropriado. Novas ferramentas do tutor só devem ser adicionadas com contratos validados e origem dos resultados identificada.
+
+Novos solvers, rotas e componentes visuais devem seguir os pontos de extensão da seção 15, favorecendo composição de capacidades pequenas e conteúdo versionado. Alterações no schema só devem ser consideradas quando existir requisito persistente que não possa ser atendido pelo conteúdo e pelos modelos existentes. Essas diretrizes não ampliam o MVP nem autorizam implementação durante a Fase 1.

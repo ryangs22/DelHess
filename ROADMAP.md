@@ -200,3 +200,15 @@ Adicionar `mockExams MockExam[]` em `User`. Novas rotas: `GET/POST /api/exams` e
 ## Regra para Qualquer Nova Feature
 
 Ela se encaixa em um dos [pontos de extensão](./ARCHITECTURE.md#15-como-o-projeto-cresce-pontos-de-extensão) (novo solver, novo lab, novo conteúdo, nova tabela ou nova *tool* da IA)? Se sim, entra sem refatoração.
+---
+
+## 11. Expansão Curricular (planejamento futuro)
+
+Este inventário complementa a ordem e as funcionalidades já planejadas acima; não as substitui e não amplia o escopo imediato do MVP. A implementação deve permitir adaptação entre instituições, manter tópicos com identificadores estáveis para progresso e ferramentas e organizar o conteúdo em unidades versionadas.
+
+- **Cálculo I:** limites laterais, infinitos e no infinito; continuidade; assíntotas; teoremas de limites e continuidade; derivada da inversa; máximos e mínimos; concavidade; inflexão; otimização.
+- **Cálculo II:** técnicas de integração; integrais impróprias; sólidos de revolução; sequências; séries e testes de convergência.
+- **Cálculo III:** cálculo multivariável; multiplicadores de Lagrange; integrais múltiplas; campos vetoriais; teoremas de Green, Gauss e Stokes.
+- **Cálculo IV e conteúdos avançados:** EDOs; sistemas diferenciais; transformadas de Laplace e Fourier; séries de Fourier; introdução às EDPs.
+
+Ferramentas especializadas futuras podem cobrir análise de convergência, sólidos e coordenadas, campos de direções, séries de Fourier e sistemas diferenciais. Planejá-las como módulos independentes associados a tópicos, com contratos tipados de entrada e saída, validação e limites explícitos. Cálculos devem usar capacidades verificáveis; visualizações podem operar no navegador quando apropriado. A integração ao tutor requer contratos validados e identificação da origem dos resultados. Esse planejamento não implementa ferramentas nem altera o escopo do MVP.
