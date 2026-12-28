@@ -48,7 +48,7 @@ Tudo o mais está no [ROADMAP.md](./ROADMAP.md).
 | **2D / 3D** | Mafs (ou Canvas) + React Three Fiber | Funções avaliadas no navegador (`mathjs` ou `compute-engine`): sliders fluidos sem round-trip. |
 | **Auth** | Auth.js v5 (`next-auth@beta`) + `@auth/prisma-adapter` | Google/GitHub + e-mail/senha, sessão JWT. *(Alternativa para projetos novos: Better Auth.)* |
 | **Validação** | Zod | Inputs das rotas e JSON retornado pelo Gemini. |
-| **Motor matemático (`math-engine/`)** | Python 3.13, FastAPI, SymPy, NumPy, SciPy | Microserviço *stateless*: não acessa banco de dados. Versão fixada em `math-engine/.python-version` e no Render (`PYTHON_VERSION`). |
+| **Motor matemático (`math-engine/`)** | Python 3.13, FastAPI, SymPy | Microserviço *stateless*: não acessa banco de dados. Versão fixada em `math-engine/.python-version` e no Render (`PYTHON_VERSION`). |
 | **IA** | Gemini API + Vercel AI SDK | Padronizado em `GEMINI_API_KEY` + `GEMINI_MODEL` via `createGoogleGenerativeAI({ apiKey })` em `web/src/lib/ai.ts`. |
 | **Banco** | PostgreSQL (Neon) + Prisma ORM **7** | Ver `web/prisma/schema.prisma` e `web/prisma.config.ts`. Fixar `@7` (não instalar `latest`, que aponta para o RC do v8). |
 | **Driver Adapter** | `@prisma/adapter-neon@7` + `dotenv` | Requer **Node.js 22.12+**; `prisma.config.ts` carrega `.env.local`/`.env` explicitamente. |
@@ -210,15 +210,18 @@ Completa em `web/prisma/schema.prisma`. São **11 modelos**:
 - `POST /verify/{equivalence,steps}`
 - `GET /health`
 
+As rotas de cálculo e verificação declaram `X-API-Key` como `APIKeyHeader` no OpenAPI; `/health` é público. Resultados usam `exact`, `numeric`, `unknown`, `does_not_exist`, `divergent` ou `error`; erros de entrada são HTTP 422, operação inexistente 404 e falha interna 500. O motor da Fase 2 não está integrado à calculadora web; isso permanece na Fase 3.
+
 Na Fase 2, o serviço é implementado e validado de forma independente; as interfaces web demonstrativas da Fase 1 não chamam essas rotas. A Fase 3 conecta a calculadora ao motor.
 
 ---
 
 ## 10. Segurança e Robustez
 
-- **Parser seguro:** nada de `eval`/`sympify` aberto. LaTeX via parser dedicado (`parse_latex` ou `latex2sympy2_extended[antlr4_13_2]`, com versão do `antlr4` fixada) ou ASCII via `parse_expr` com `global_dict` em whitelist e sem builtins. Limites de tamanho e expoentes.
-- **Timeout real:** `lru_cache` e timeouts lógicos não interrompem o SymPy preso numa thread. Cada cálculo roda em subprocesso (`multiprocessing`) encerrado com `terminate()` ao estourar o limite. Em timeout: `unknown` ou aproximação numérica (SciPy) claramente rotulada.
-- **Equivalência:** `simplify(a - b) == 0` sozinho falha em vários casos. Pipeline: simplificação → teste numérico em pontos aleatórios → `unknown`. Para antiderivadas, compara-se derivando. Atenção a domínio (`√(x²)` vs. `x`).
+- **Parser seguro:** gramática ASCII implementada sobre AST do Python, sem `eval`, `exec`, `sympify` ou `parse_expr`. O processo principal valida apenas estrutura, símbolos, aridade de funções, tamanho, profundidade, nós e expoentes; construção SymPy e cálculo acontecem no worker isolado.
+- **Timeout e capacidade:** workers `multiprocessing` com contexto `spawn` (Windows), pipe consumido antes de aguardar a saída, prazo rígido, encerramento e limpeza do processo. Concorrência, tamanho da expressão, custo do AST e tamanho serializado têm limites configuráveis com tetos internos.
+- **Equivalência:** resultado trivalente `true`/`false`/`null`, sem amostragem como prova. A política padrão compara funções nos domínios naturais reais; restrições de divisão, raiz, logaritmo e funções inversas são extraídas da AST antes das simplificações automáticas. Domínios multivariáveis não demonstráveis retornam inconclusivo.
+- **Resultados simbólicos:** serialização distingue escalares, vetores e matrizes (`result_type`, `shape`); aproximação só é preenchida para escalar real finito. Integrais indefinidas exibem `+ C`, mantendo a primitiva em `sympy_expr`.
 - **Cota diária (`AiUsage`)** por usuário/IP em tutor, corretor e cálculo, protegendo a chave do Gemini na demo aberta.
 - **Segredos só no servidor:** o FastAPI aceita apenas chamadas servidor-a-servidor vindas do Next.js com `X-API-Key`.
 - **Saída do Gemini** sempre validada com Zod.
@@ -266,7 +269,7 @@ MAX_EXPR_LENGTH=500
 
 1. **Fase 0 — Fundação (concluída):** repositório, Neon + Prisma 7 (`prisma.config.ts` + `@prisma/adapter-neon@7`), Auth.js, configuração e infraestrutura inicial dos serviços.
 2. **Fase 1 — Interface (concluída):** identidade visual, responsividade, navegação, componentes matemáticos e interfaces demonstrativas do MVP. Previews não representam funcionalidades conectadas ou implementadas no backend.
-3. **Fase 2 — Motor matemático independente (em execução):** FastAPI + SymPy, configuração, schemas, parser seguro, solvers, isolamento com timeout e testes. Não inclui integração da calculadora web.
+3. **Fase 2 — Motor matemático independente (concluída):** FastAPI + SymPy, schemas, parser AST seguro, solvers, isolamento com timeout, classificação de resultados, verificação conservadora de domínios e testes. Não inclui integração da calculadora web.
 4. **Fase 3 — Calculadora integrada:** conectar MathLive/KaTeX ao serviço, contratos da API web, histórico e apresentação de resultados/etapas; preservar resultados exatos, estados `unknown` e rótulos de verificação.
 5. **Fase 4 — Visual:** Estúdio de gráficos 2D/3D, permalinks e os três laboratórios, com avaliação client-side onde previsto.
 6. **Fase 5 — IA verificada:** Tutor Gemini com *tool calling* para o motor, selos ✅/💬 e cota diária.
@@ -282,7 +285,7 @@ Depois do MVP, siga o [ROADMAP.md](./ROADMAP.md).
 | Risco | Mitigação |
 | :--- | :--- |
 | Passo a passo do SymPy é limitado | Cobrir por regra o que dá; fallback rotulado **💬** |
-| Equivalência indecidível | Simbólico → numérico → `unknown` |
+| Equivalência indecidível ou domínio não demonstrado | Prova simbólica e comparação conservadora dos domínios naturais → `unknown`; sem amostragem numérica como prova |
 | Cold start do Render | Mensagem na UI + ping opcional |
 | Custo da IA em demo aberta | Cota diária (`AiUsage`) + limite de tamanho de entrada |
 | Escopo crescer demais | Tudo novo vai para o `ROADMAP.md`, não para o MVP |

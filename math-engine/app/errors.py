@@ -22,3 +22,17 @@ class CalculationTimeout(MathEngineError):
 
     def __init__(self):
         super().__init__("O cálculo excedeu o tempo limite.", status_code=200)
+
+
+class InternalCalculationFailure(MathEngineError):
+    code = "INTERNAL_CALCULATION_FAILURE"
+
+    def __init__(self):
+        super().__init__("O motor não conseguiu concluir o cálculo.", status_code=500)
+
+
+class WorkerCapacityExceeded(MathEngineError):
+    code = "WORKER_CAPACITY_EXCEEDED"
+
+    def __init__(self):
+        super().__init__("O motor está ocupado. Tente novamente em instantes.", status_code=500)

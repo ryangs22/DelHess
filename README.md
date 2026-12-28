@@ -51,7 +51,7 @@ IAs generativas erram conta. Em Cálculo, um sinal trocado invalida a questão i
 | **Web & API (`web/`)** | Next.js 16 (App Router) + React + TypeScript + Tailwind CSS + shadcn/ui |
 | **Matemática na UI** | KaTeX + MathLive |
 | **Visualização 2D / 3D** | Mafs / Canvas 2D + Three.js (React Three Fiber) |
-| **Motor Matemático (`math-engine/`)** | FastAPI + SymPy + NumPy + SciPy |
+| **Motor Matemático (`math-engine/`)** | FastAPI + SymPy |
 | **Auth** | Auth.js v5 (`next-auth@beta`) — Google/GitHub + e-mail/senha |
 | **Banco de Dados & ORM** | PostgreSQL (Neon) + Prisma ORM 7 (`@prisma/adapter-neon@7`) |
 | **IA** | Gemini API + Vercel AI SDK |
@@ -98,7 +98,7 @@ Aulas concluídas, erros agrupados por categoria e revisões pendentes.
 
 ## 📄 Documentação
 
-**Sequência de desenvolvimento:** Fase 0 — Fundação (concluída); Fase 1 — Interface e previews (concluída); Fase 2 — Motor matemático independente; Fase 3 — Integração da calculadora; Fase 4 — Visual; Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP. Consulte a arquitetura para escopo e dependências de cada fase.
+**Sequência de desenvolvimento:** Fase 0 — Fundação (concluída); Fase 1 — Interface e previews (concluída); Fase 2 — Motor matemático independente (concluída); Fase 3 — Integração da calculadora (ainda não iniciada); Fase 4 — Visual; Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP. Consulte a arquitetura para escopo e dependências de cada fase.
 
 A interface também oferece pesquisa global local, sem IA, com autocomplete e correspondência aproximada. Os resultados mostram se cada destino está disponível, é preview ou ainda está planejado.
 
