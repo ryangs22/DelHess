@@ -15,14 +15,56 @@ export function latexToExpression(source: string): string {
     const c = source[i];
     if (/\s/.test(c)) { i++; continue; }
     if (c === "\\") {
+      // Ignora comandos de espaçamento do LaTeX.
+      if (/^[,;:! ]/.test(source.slice(i + 1))) {
+        i += 2;
+        continue;
+      }
+
       const m = source.slice(i + 1).match(/^[A-Za-z]+/);
-      if (!m) throw new Error(`Comando LaTeX inválido na posição ${i}.`);
-      if (["left", "right"].includes(m[0])) { i += m[0].length + 1; continue; }
-      if (["cdot", "times"].includes(m[0])) tokens.push({ kind: "op", value: "*", at: i });
-      else if (m[0] === "," ) tokens.push({ kind: "op", value: ",", at: i });
-      else tokens.push({ kind: "command", value: m[0], at: i });
-      i += m[0].length + 1; continue;
+
+      if (!m) {
+        throw new Error(
+          `Comando LaTeX inválido na posição ${i}.`,
+        );
+      }
+
+      const ignoredCommands = [
+        "left",
+        "right",
+        "quad",
+        "qquad",
+        "enspace",
+        "enskip",
+        "thinspace",
+        "medspace",
+        "thickspace",
+        "negthinspace",
+      ];
+
+      if (ignoredCommands.includes(m[0])) {
+        i += m[0].length + 1;
+        continue;
+      }
+
+      if (["cdot", "times"].includes(m[0])) {
+        tokens.push({
+          kind: "op",
+          value: "*",
+          at: i,
+        });
+      } else {
+        tokens.push({
+          kind: "command",
+          value: m[0],
+          at: i,
+        });
+      }
+
+      i += m[0].length + 1;
+      continue;
     }
+
     const n = source.slice(i).match(parenDepth === 0 ? /^\d+(?:[.,]\d+)?/ : /^\d+(?:\.\d+)?/);
     if (n) { tokens.push({ kind: "number", value: n[0].replace(",", "."), at: i }); i += n[0].length; continue; }
     const id = source.slice(i).match(/^(?:theta|phi|[a-z])/);
