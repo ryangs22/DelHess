@@ -7,7 +7,7 @@
 
 <br/>
 
-> **DelHess** é uma plataforma de estudo de Cálculo 1 a 4 que une um **motor simbólico exato (SymPy)**, **visualização 2D/3D interativa** e uma **IA tutora (Gemini)**.
+> **DelHess** é uma plataforma de estudo de Cálculo 1 a 4 em desenvolvimento, com **motor simbólico (SymPy)** e calculadora integrada. **Visualização 2D/3D interativa** e **IA tutora (Gemini)** fazem parte do MVP planejado.
 >
 > **Regra de ouro:** *a IA explica — o motor simbólico calcula, valida e prova.*
 
@@ -35,16 +35,18 @@
 
 ## 💡 Por que o DelHess existe
 
-IAs generativas erram conta. Em Cálculo, um sinal trocado invalida a questão inteira — e o aluno muitas vezes nem percebe. No **DelHess**, toda conta passa pelo **SymPy** antes de chegar ao aluno, e a interface mostra claramente o que foi provado e o que é apenas explicação didática:
+IAs generativas erram conta. Em Cálculo, um sinal trocado invalida a questão inteira — e o aluno muitas vezes nem percebe. No **DelHess**, os cálculos da calculadora passam pelo **SymPy**. O projeto distingue resultados exatos, estados inconclusivos e, futuramente, explicações didáticas da IA:
 
-- **✅ Verificado pelo SymPy:** resultado exato, validado pelo motor simbólico.
-- **💬 Explicação da IA:** linguagem didática; não substitui prova matemática.
+- **✅ Resultado exato:** resultado determinado simbolicamente pelo motor, sem afirmar que há uma demonstração passo a passo.
+- **💬 Explicação da IA (planejada):** linguagem didática; não substitui prova matemática.
 
 ---
 
 <div align="center">
 
 ## 🛠️ Stack Tecnológica
+
+Stack atual e planejada para o MVP. Os módulos 2D/3D, Auth, IA e deploy ainda não estão validados como entregues.
 
 | Camada | Tecnologia |
 | :--- | :--- |
@@ -61,10 +63,21 @@ IAs generativas erram conta. Em Cálculo, um sinal trocado invalida a questão i
 
 ## ✨ Funcionalidades (MVP)
 
-Os itens abaixo descrevem o escopo planejado do MVP. A interface atual contém previews e estruturas demonstrativas; isso não implica que as funcionalidades estejam conectadas ou implementadas. O estado e a sequência de entrega estão em [ARCHITECTURE.md](./ARCHITECTURE.md).
+O motor independente (Fase 2) e a integração da calculadora (Fase 3.1–3.4) estão implementados. A Fase 3.5 atualiza documentação e busca; a validação final (3.6) ainda está pendente. Os demais módulos abaixo descrevem o escopo planejado do MVP, não funcionalidades já conectadas.
 
-**1. 🧮 Calculadora Simbólica com Passos (interface demonstrativa da Fase 1):**
-O escopo planejado inclui limites, derivadas (simples, implícitas e parciais), gradiente, Hessiana, integrais (indefinidas, definidas e múltiplas) e séries de Taylor/Maclaurin. A integração da interface com o motor ocorre na Fase 3; a existência do preview não indica cálculo real conectado.
+**1. 🧮 Calculadora Simbólica (`/calculator`) — integração implementada:**
+
+| Operação | Cobertura atual |
+| :--- | :--- |
+| Derivadas | Comuns e parciais em relação a uma variável, ordem 1–8 |
+| Limites | Bilaterais, laterais e no infinito |
+| Integrais | Indefinidas, definidas, duplas e triplas iteradas |
+| Séries | Taylor e Maclaurin regulares, grau 0–12 |
+| Vetorial | Gradiente, Hessiana e divergente em 2D/3D; rotacional em 3D |
+
+Entrada visual via MathLive; os parâmetros estruturados são convertidos em payloads validados pelo Next.js e enviados ao FastAPI. A interface renderiza resultados LaTeX com KaTeX, matrizes, vetores, aproximações fornecidas pelo motor e estados matemáticos distintos. Não há geração de passos didáticos nem fallback numérico implementados.
+
+**Pendências do escopo original:** histórico local/persistente, permalink do cálculo (expressão e parâmetros), cópia LaTeX/código SymPy, derivação implícita de equações e geração/apresentação de passos verificáveis. Veja [ROADMAP.md](./ROADMAP.md).
 
 **2. 📐 Estúdio de Gráficos 2D & 3D:**
 Funções, curvas paramétricas e polares, superfícies `z = f(x, y)`, curvas de nível, plano tangente e campos vetoriais, com sliders fluidos avaliados direto no navegador e link compartilhável.
@@ -92,15 +105,75 @@ Aulas concluídas, erros agrupados por categoria e revisões pendentes.
 
 > **+ 📚 Aulas curtas em MDX:** 5 a 8 guias objetivos de Cálculo, cada um ligado ao laboratório ou ao gráfico correspondente.
 >
-> **🔓 Acesso aberto:** tudo funciona sem login (com cota diária por IP). A conta serve para salvar gráficos, histórico, progresso, favoritos e o Caderno de Erros.
+> **🔓 Acesso atual:** a calculadora funciona sem login e não depende de Gemini ou banco de dados. Cota diária por IP, contas e persistência fazem parte da arquitetura planejada.
+
+---
+
+## 🚀 Execução local
+
+Pré-requisitos: Node.js 22.12+ compatível com os pacotes do projeto, npm e Python 3.13. Use os dois serviços em terminais separados, a partir da raiz do repositório.
+
+**Terminal 1 — Motor matemático (PowerShell)**
+
+```powershell
+cd math-engine
+py -3.13 -m venv .venv313
+.\.venv313\Scripts\python.exe -m pip install -r requirements.txt
+$env:MATH_ENGINE_API_KEY = "chave-local-de-desenvolvimento"
+.\.venv313\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Se o ambiente virtual já existir, não é necessário recriá-lo. Para Linux/macOS e detalhes do contrato, consulte [math-engine/README.md](./math-engine/README.md).
+
+**Terminal 2 — Interface web (PowerShell)**
+
+```powershell
+cd web
+npm ci
+```
+
+Crie ou ajuste `web/.env.local` (não sobrescreva variáveis existentes):
+
+```env
+MATH_ENGINE_URL=http://127.0.0.1:8000
+MATH_ENGINE_API_KEY=chave-local-de-desenvolvimento
+```
+
+Use a mesma chave do motor. A chave acima serve somente para desenvolvimento local; em produção use uma chave aleatória forte, mantida exclusivamente no servidor. Os templates [web/.env.example](./web/.env.example) e [math-engine/.env.example](./math-engine/.env.example) listam as variáveis, incluindo integrações futuras.
+
+```powershell
+npm run dev
+```
+
+Abra `http://localhost:3000/calculator`. A saúde do motor pode ser verificada em `http://127.0.0.1:8000/health`. Se o Next.js informar que a porta 3000 está ocupada pelo mesmo projeto, utilize o servidor já aberto.
+
+### Testes
+
+Na pasta `web/`:
+
+```powershell
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
+
+Na pasta `math-engine/`:
+
+```powershell
+.\.venv313\Scripts\python.exe -m pytest -q
+.\.venv313\Scripts\python.exe -m compileall -q app tests
+```
+
+Testes unitários e mocks HTTP não substituem a validação real no navegador com os dois serviços ativos.
 
 ---
 
 ## 📄 Documentação
 
-**Sequência de desenvolvimento:** Fase 0 — Fundação (concluída); Fase 1 — Interface e previews (concluída); Fase 2 — Motor matemático independente (concluída); Fase 3 — Integração da calculadora (ainda não iniciada); Fase 4 — Visual; Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP. Consulte a arquitetura para escopo e dependências de cada fase.
+**Sequência de desenvolvimento:** Fases 0–2 concluídas; Fase 3 com a calculadora integrada e documentação revisada, ainda sujeita à validação final e às pendências do escopo; Fase 4 — Visual; Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP.
 
-A interface também oferece pesquisa global local, sem IA, com autocomplete e correspondência aproximada. Os resultados mostram se cada destino está disponível, é preview ou ainda está planejado.
+A pesquisa global local, sem IA, oferece autocomplete, correspondência aproximada e atalhos para as operações da calculadora. Os resultados disponíveis abrem a categoria e, quando aplicável, a modalidade correspondente, como Hessiana, integral dupla ou Taylor. Os demais módulos permanecem identificados como preview ou planejados. Esses atalhos não são permalinks de cálculos preenchidos.
 
 - **[ARCHITECTURE.md](./ARCHITECTURE.md):** arquitetura `web/` + `math-engine/`, fluxos, segurança, deploy e pontos de extensão.
 - **[ROADMAP.md](./ROADMAP.md):** próximas funcionalidades (Corretor por foto, EDOs/Laplace/Fourier, Regiões 3D, Comparador de Métodos, Gerador de Exercícios e Modo Simulado).

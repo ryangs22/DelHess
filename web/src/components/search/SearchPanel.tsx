@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Search, Sparkles, X } from "lucide-react";
-import { SEARCH_MODULES, SEARCH_SUGGESTIONS, searchCatalog } from "@/lib/search";
+import { SEARCH_MODULES, SEARCH_SUGGESTIONS, isSearchQuery, searchCatalog } from "@/lib/search";
 import type { SearchAvailability, SearchResult } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,7 @@ export function SearchPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   const results = useMemo(() => searchCatalog(query), [query]);
   const groups = useMemo(() => getGroups(results), [results]);
-  const hasQuery = query.trim().length >= 2;
+  const hasQuery = isSearchQuery(query);
 
   const chooseResult = (result: SearchResult) => {
     setQuery(result.title);

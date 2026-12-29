@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { Minus, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,7 @@ import { useCalculator } from "@/lib/calculator/use-calculator";
 import type { CalcParams } from "@/lib/calculator/build-payload";
 import { extractExplicitOperator } from "@/lib/calculator/explicit-operator";
 import { InfinityIcon } from "@/components/icons/math";
+import { getCalculatorPreset } from "@/lib/calculator/navigation";
 
 const labels: Record<CalcOperation, string> = {
   diff: "Derivada",
@@ -263,9 +265,28 @@ function displayPoint(point: string) {
 }
 
 export function CalculatorPreview() {
-  const [op, setOp] = useState<CalcOperation>("diff");
-  const [params, setParams] = useState(initialParams);
-  const [seriesKind, setSeriesKind] = useState<"taylor" | "maclaurin">("maclaurin");
+  return (
+    <Suspense fallback={<p className="text-sm text-muted-foreground" role="status">Carregando calculadora…</p>}>
+      <CalculatorNavigation />
+    </Suspense>
+  );
+}
+
+function CalculatorNavigation() {
+  const tool = useSearchParams()?.get("tool") ?? null;
+  const preset = getCalculatorPreset(tool);
+  // Uma navegação para outro preset reinicializa somente a calculadora.
+  return <CalculatorWorkspace key={preset ? tool : "default"} preset={preset} />;
+}
+
+function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculatorPreset> }) {
+  const [op, setOp] = useState<CalcOperation>(preset?.operation ?? "diff");
+  const [params, setParams] = useState(() => {
+    const initial = initialParams();
+    if (preset) initial[preset.operation] = { ...initial[preset.operation], ...preset.params };
+    return initial;
+  });
+  const [seriesKind, setSeriesKind] = useState<"taylor" | "maclaurin">(preset?.seriesKind ?? "maclaurin");
   const calc = useCalculator();
   const p = params[op];
   const dim = p.dimension;

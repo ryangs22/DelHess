@@ -1,6 +1,6 @@
 # DelHess Math Engine
 
-Serviço independente da Fase 2: FastAPI + SymPy, sem banco de dados e sem integração com o frontend. A API calcula/verifica apenas o que consegue decidir simbolicamente; etapas didáticas não são geradas.
+Serviço stateless implementado na Fase 2: FastAPI + SymPy, sem banco de dados. Na Fase 3 a calculadora web passou a consumi-lo através do Route Handler do Next.js; sua validação final de ponta a ponta ainda está pendente. A API calcula/verifica apenas o que consegue decidir simbolicamente; etapas didáticas não são geradas.
 
 ## Instalação e execução
 
@@ -12,7 +12,7 @@ py -3.13 -m venv .venv313
 .\.venv313\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 $env:MATH_ENGINE_API_KEY = "chave-local-de-desenvolvimento"
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Linux/macOS:
@@ -23,10 +23,14 @@ python3.13 -m venv .venv313
 . .venv313/bin/activate
 python -m pip install -r requirements.txt
 export MATH_ENGINE_API_KEY='chave-local-de-desenvolvimento'
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-`MATH_ENGINE_API_KEY` deve ser configurada no ambiente do serviço, nunca commitada. O arquivo `.env.example` documenta limites ajustáveis. `/health` não exige autenticação.
+`MATH_ENGINE_API_KEY` deve ser configurada no ambiente do serviço, nunca commitada. O arquivo `.env.example` documenta limites ajustáveis; as instruções exportam explicitamente as variáveis do processo. `/health` não exige autenticação.
+
+### Integração web
+
+No `web/.env.local`, defina `MATH_ENGINE_URL=http://127.0.0.1:8000` e `MATH_ENGINE_API_KEY` com a mesma chave configurada no processo Python. O navegador usa `POST /api/calc/[operation]` no Next.js; o cliente exclusivamente servidor encaminha ao `/calc/{operation}` do FastAPI. LaTeX é convertido no frontend para a gramática ASCII do motor. Não são necessários Neon ou Gemini para a calculadora. Para executar os dois serviços, veja o [README do projeto](../README.md).
 
 ## Rotas e autenticação
 
@@ -80,7 +84,7 @@ Resultado: `status: exact`, `result_latex: \infty`, `meta.limit_kind: infinite`.
 
 ### Derivadas
 
-`variable` escolhe a variável; `order` vai de 1 a 8. Derivação implícita é expressa pela diferenciação da expressão fornecida. Derivadas parciais usam a variável indicada.
+`variable` escolhe a variável; `order` vai de 1 a 8. A diferenciação é da expressão fornecida em relação à variável indicada, tratando as demais como símbolos independentes. Isso não constitui resolução automática de derivação implícita de equações.
 
 ```json
 {"expression":"x**3","variable":"x","order":2}

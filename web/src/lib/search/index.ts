@@ -165,9 +165,16 @@ function searchFeatureNames(query: string): SearchFeature[] {
     .map((result) => result.item);
 }
 
+/** Símbolos matemáticos cadastrados podem ter apenas um caractere. */
+export function isSearchQuery(query: string): boolean {
+  const normalized = normalize(query);
+  return normalized.length >= 2 || (normalized.length > 0 &&
+    MATH_CONCEPTS.some((concept) => concept.symbols.some((symbol) => normalize(symbol) === normalized)));
+}
+
 export function searchCatalog(query: string): SearchResult[] {
   const normalized = normalize(query);
-  if (normalized.length < 2) return [];
+  if (!isSearchQuery(query)) return [];
 
   const conceptMatches = matchConcepts(query);
   if (conceptMatches.length) {
