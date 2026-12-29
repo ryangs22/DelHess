@@ -248,20 +248,115 @@ body {
   white-space: nowrap;
 }
 
-/* Personalização do MathLive harmonizada aos temas claro/escuro do DelHess */
+/* MathLive: caixa de edição compartilhada, sem duplicar controles nativos. */
+.delhess-math-input {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.delhess-math-label-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.5rem;
+}
+
+.delhess-math-actions,
+.delhess-math-toolbar,
+.delhess-math-suffix {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.delhess-math-actions {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.delhess-math-toolbar {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.delhess-math-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface-subtle);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.delhess-math-action:hover:not(:disabled),
+.delhess-math-compact-keyboard:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--accent-soft);
+}
+
+.delhess-math-action:disabled,
+.delhess-math-compact-keyboard:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.delhess-math-shell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-subtle);
+  padding-inline: 0.625rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.delhess-math-shell:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px var(--accent-tint);
+}
+
+.delhess-math-shell-main {
+  min-height: 4.25rem;
+  padding-inline: 0.875rem;
+}
+
+.delhess-math-shell-compact {
+  min-height: 2.875rem;
+}
+
+.delhess-math-editor {
+  min-width: 0;
+  flex: 1 1 0%;
+  position: relative;
+}
+
 math-field.delhess-math-field {
   display: block;
+  box-sizing: border-box;
+  min-width: 0;
   width: 100%;
-  min-height: 3.75rem;
-  padding: 0.78rem 1rem;
-  border-radius: 0.85rem;
-  border: 1px solid var(--border);
-  background-color: var(--surface-subtle);
+  max-width: 100%;
+  height: auto;
+  padding: 0.375rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--foreground);
   font-size: clamp(1.05rem, 2.5vw, 1.3rem);
   /* Matiz ~335° alinhada ao rosa DelHess (#B64D78), eliminando o azul padrão */
   --hue: 335;
-  --primary: var(--primary);
   --primary-color: var(--primary);
   --primary-color-light: var(--accent-soft);
   --primary-color-dark: var(--primary-hover);
@@ -286,32 +381,362 @@ math-field.delhess-math-field {
   --ui-menu-bg-hover: var(--accent-tint);
   --ui-menu-text-hover: var(--foreground);
   --ui-menu-divider: var(--border);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-/* O texto de ajuda ocupa apenas a área de edição; os controles nativos ficam livres à direita. */
-.delhess-math-placeholder {
-  max-width: calc(100% - 4.5rem);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.35;
+math-field.delhess-math-field-main {
+  min-height: 3rem;
+  padding-block: 0.625rem;
+}
+
+math-field.delhess-math-field-compact {
+  min-height: 2.125rem;
+  font-size: 1rem;
+}
+
+math-field.delhess-math-field:focus,
+math-field.delhess-math-field:focus-visible,
+math-field.delhess-math-field:focus-within {
+  outline: none;
+  box-shadow: none;
 }
 
 math-field.delhess-math-field::part(virtual-keyboard-toggle),
 math-field.delhess-math-field::part(menu-toggle) {
-  color: var(--muted-foreground);
-  transition: color 150ms ease;
+  display: none;
 }
 
-math-field.delhess-math-field::part(virtual-keyboard-toggle):hover,
-math-field.delhess-math-field::part(menu-toggle):hover {
+/* Sem controles absolutos sobre a expressão ou os atalhos de infinito. */
+.delhess-math-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.delhess-math-editor:focus-within .delhess-math-placeholder[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.delhess-math-suffix {
+  flex-shrink: 0;
+}
+
+.delhess-math-compact-keyboard {
+  display: inline-grid;
+  flex: 0 0 1.875rem;
+  height: 1.875rem;
+  place-items: center;
+  border-radius: 0.375rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+/* O teclado de parâmetro aparece apenas sobre o campo ativo, em vez de
+   repetir botões de teclado e limpar acima de cada entrada. */
+.delhess-math-shell:hover .delhess-math-compact-keyboard,
+.delhess-math-shell:focus-within .delhess-math-compact-keyboard,
+.delhess-math-compact-keyboard:focus-visible {
+  opacity: 1;
+}
+
+/* Calculadora — layout baseado na largura disponível do card, não só da tela. */
+.delhess-calc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+@media (min-width: 1280px) {
+  .delhess-calc-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+
+.delhess-calc-card {
+  container: calculator / inline-size;
+}
+
+.delhess-calc-content,
+.delhess-calc-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.delhess-calc-content {
+  gap: 1.25rem;
+}
+
+.delhess-calc-content > .delhess-math-input {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.delhess-calc-label {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.delhess-calc-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.delhess-calc-input {
+  height: 2.875rem;
+  padding-inline: 0.875rem;
+}
+
+.delhess-calc-input:focus,
+.delhess-calc-input:focus-visible {
+  border-color: var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-tint);
+}
+
+.delhess-calc-input:read-only {
+  color: var(--muted-foreground);
+}
+
+.delhess-calc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.delhess-calc-bound {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.delhess-calc-variable-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container calculator (min-width: 29rem) {
+  .delhess-calc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .delhess-calc-limit-grid {
+    grid-template-columns: minmax(6rem, 0.65fr) minmax(0, 1.35fr);
+  }
+  .delhess-calc-bound-grid,
+  .delhess-calc-series-grid {
+    grid-template-columns: minmax(0, 0.65fr) repeat(2, minmax(0, 1fr));
+  }
+  .delhess-calc-variable-grid {
+    grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  }
+}
+
+.delhess-calc-segments {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-subtle);
+}
+
+@container calculator (min-width: 31rem) {
+  .delhess-calc-segments-wide {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.delhess-calc-segments button,
+.delhess-calc-directions button {
+  min-width: 0;
+  min-height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.375rem 0.25rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.delhess-calc-segments button:hover:not(:disabled),
+.delhess-calc-directions button:hover:not(:disabled) {
+  background: var(--surface-elevated);
+  color: var(--foreground);
+}
+
+.delhess-calc-segments button[aria-pressed="true"],
+.delhess-calc-directions button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  border-color: var(--accent-soft);
   color: var(--accent-soft);
 }
 
-math-field.delhess-math-field:focus-within {
-  outline: none;
+.delhess-calc-segments button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.delhess-calc-directions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.delhess-calc-directions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 4rem;
+  padding: 0.5rem 0.25rem;
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  border-radius: 0.75rem;
+}
+
+.delhess-calc-directions button .katex {
+  font-size: 0.95rem;
+}
+
+.delhess-calc-infinity {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  min-height: 1.875rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.375rem;
+  background: var(--accent-tint);
+  color: var(--accent-soft);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.delhess-calc-infinity:hover {
+  background: var(--surface-elevated);
+}
+
+.delhess-calc-stepper {
+  min-width: 0;
+  display: grid;
+  height: 2.875rem;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-subtle);
+  align-items: stretch;
+}
+
+.delhess-calc-stepper:focus-within {
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px var(--accent-tint);
+  box-shadow: 0 0 0 2px var(--accent-tint);
+}
+
+.delhess-calc-stepper button {
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  border-radius: 0.625rem;
+  cursor: pointer;
+}
+
+.delhess-calc-stepper button:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--accent-soft);
+}
+
+.delhess-calc-stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.delhess-calc-stepper input {
+  min-width: 0;
+  width: 100%;
+  padding-inline: 0.25rem;
+  border-inline: 1px solid var(--border);
+  background: transparent;
+  text-align: center;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.delhess-calc-stepper input:focus-visible {
+  outline: none;
+}
+
+.delhess-calc-submit {
+  min-height: 2.875rem;
+  margin-top: 0.125rem;
+}
+
+.delhess-calc-result {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface-subtle);
+  padding: 1rem;
+}
+
+.delhess-calc-error {
+  border: 1px solid var(--status-error-border);
+  background: var(--status-error-bg);
+  color: var(--status-error);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.delhess-result-status {
+  align-self: flex-start;
+  font-weight: 500;
+}
+
+.delhess-result-exact { color: var(--status-sympy); }
+.delhess-result-numeric { color: var(--status-numeric); }
+.delhess-result-unknown { color: var(--status-unknown); }
+.delhess-result-error { color: var(--status-error); }
+
+@media (max-width: 420px) {
+  .delhess-math-action {
+    min-height: 2.125rem;
+    padding-inline: 0.5rem;
+  }
+  .delhess-math-action span {
+    display: none;
+  }
+  .delhess-calc-directions {
+    gap: 0.25rem;
+  }
+  .delhess-calc-directions button {
+    font-size: 0.75rem;
+  }
 }
 
 /* Slider acessível para toque (preparação para gráficos/labs da Fase 4) */

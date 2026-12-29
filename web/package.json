@@ -9,6 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:search": "node scripts/search-regression.cjs",
+    "test:unit": "node --test scripts/calculator-tests.cjs",
+    "test:api": "node --test scripts/api-tests.cjs",
+    "test": "npm run test:unit && npm run test:api && npm run test:search",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate"
   },

@@ -1,361 +1,562 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Minus, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { MathInput } from "@/components/math/MathInput";
 import { MathRender } from "@/components/math/MathRender";
-import { VerificationBadge } from "@/components/math/VerificationBadge";
-import { CopyMathButton } from "@/components/math/CopyMathButton";
-import { EngineStatusBanner } from "@/components/math/EngineStatusBanner";
 import { PageHeader } from "@/components/layout/PageHeader";
+import type { CalcOperation } from "@/lib/calculator/contracts";
+import { useCalculator } from "@/lib/calculator/use-calculator";
+import type { CalcParams } from "@/lib/calculator/build-payload";
+import { extractExplicitOperator } from "@/lib/calculator/explicit-operator";
+import { InfinityIcon } from "@/components/icons/math";
 
-type CalcOperation = "limit" | "diff" | "integrate" | "series" | "vector";
-
-interface PreviewPreset {
-  label: string;
-  exprLatex: string;
-  previewResultLatex: string;
-  previewSympy: string;
-  steps: { rule: string; latex: string; note: string }[];
-}
-
-const OPERATION_META: Record<
-  CalcOperation,
-  { label: string; description: string; preset: PreviewPreset }
-> = {
-  diff: {
-    label: "Derivada",
-    description: "Derivadas simples, implícitas, de ordem superior e parciais.",
-    preset: {
-      label: "Regra da cadeia",
-      exprLatex: "\\sin(x^2)",
-      previewResultLatex: "2x\\cos(x^2)",
-      previewSympy: "2*x*cos(x**2)",
-      steps: [
-        {
-          rule: "Identificar composição",
-          latex: "f(g(x)) = \\sin(x^2), \\quad g(x) = x^2",
-          note: "Exemplo ilustrativo de apresentação de passo.",
-        },
-        {
-          rule: "Aplicar regra da cadeia",
-          latex: "\\frac{d}{dx}[\\sin(x^2)] = \\cos(x^2) \\cdot \\frac{d}{dx}(x^2) = 2x\\cos(x^2)",
-          note: "Quando o motor Python estiver ativo (Fase 2–3), cada passo será retornado pelo backend.",
-        },
-      ],
-    },
-  },
-  limit: {
-    label: "Limite",
-    description: "Limites bilaterais, laterais e no infinito.",
-    preset: {
-      label: "Limite trigonométrico fundamental",
-      exprLatex: "\\frac{\\sin(x)}{x}",
-      previewResultLatex: "1",
-      previewSympy: "1",
-      steps: [
-        {
-          rule: "Forma indeterminada",
-          latex: "\\lim_{x \\to 0} \\frac{\\sin(x)}{x} \\;\\longrightarrow\\; \\frac{0}{0}",
-          note: "Exemplo ilustrativo — verificação real entra nas Fases 2 e 3.",
-        },
-      ],
-    },
-  },
-  integrate: {
-    label: "Integral",
-    description: "Integrais indefinidas, definidas e múltiplas básicas.",
-    preset: {
-      label: "Integral por partes",
-      exprLatex: "x e^x",
-      previewResultLatex: "x e^x - e^x + C",
-      previewSympy: "x*exp(x) - exp(x)",
-      steps: [
-        {
-          rule: "Escolha de u e dv",
-          latex: "u = x, \\quad dv = e^x\\,dx \\implies du = dx, \\quad v = e^x",
-          note: "Exemplo ilustrativo de estrutura de passos.",
-        },
-        {
-          rule: "Substituição na fórmula",
-          latex: "\\int x e^x\\,dx = x e^x - \\int e^x\\,dx = (x - 1)e^x + C",
-          note: "Quando não houver passo simbólico nativo, o app avisará com transparência.",
-        },
-      ],
-    },
-  },
-  series: {
-    label: "Série",
-    description: "Expansões de Taylor e Maclaurin até ordem controlada.",
-    preset: {
-      label: "Maclaurin extensa (teste de rolagem)",
-      exprLatex: "e^x",
-      previewResultLatex:
-        "1 + x + \\frac{x^2}{2!} + \\frac{x^3}{3!} + \\frac{x^4}{4!} + \\frac{x^5}{5!} + \\frac{x^6}{6!} + \\frac{x^7}{7!} + \\frac{x^8}{8!} + \\mathcal{O}(x^9)",
-      previewSympy: "1 + x + x**2/2 + x**3/6 + x**4/24 + x**5/120 + O(x**9)",
-      steps: [
-        {
-          rule: "Derivadas avaliadas em x₀ = 0",
-          latex: "f^{(k)}(0) = e^0 = 1 \\quad \\forall k \\ge 0",
-          note: "Esta expressão extensa valida o scroll horizontal localizado sem quebrar o layout mobile.",
-        },
-      ],
-    },
-  },
-  vector: {
-    label: "Vetorial",
-    description: "Gradiente, Hessiana, divergente e rotacional.",
-    preset: {
-      label: "Gradiente em ℝ²",
-      exprLatex: "x^2 y + \\sin(y)",
-      previewResultLatex: "\\nabla f(x, y) = \\left(2xy,\\; x^2 + \\cos(y)\\right)",
-      previewSympy: "Matrix([2*x*y, x**2 + cos(y)])",
-      steps: [
-        {
-          rule: "Derivadas parciais",
-          latex: "\\frac{\\partial f}{\\partial x} = 2xy, \\qquad \\frac{\\partial f}{\\partial y} = x^2 + \\cos(y)",
-          note: "Exemplo ilustrativo de saída vetorial.",
-        },
-      ],
-    },
-  },
+const labels: Record<CalcOperation, string> = {
+  diff: "Derivada",
+  limit: "Limite",
+  integrate: "Integral",
+  series: "Série",
+  vector: "Vetorial",
 };
 
-export function CalculatorPreview() {
-  const [operation, setOperation] = useState<CalcOperation>("diff");
-  const [latex, setLatex] = useState(OPERATION_META.diff.preset.exprLatex);
-  const [variable, setVariable] = useState("x");
-  const [paramA, setParamA] = useState("0");
-  const [paramB, setParamB] = useState("5");
-  const [stepsOpen, setStepsOpen] = useState(true);
-  const [requestedNotice, setRequestedNotice] = useState(false);
+const descriptions: Record<CalcOperation, string> = {
+  diff: "Calcule derivadas e derivadas parciais.",
+  limit: "Calcule limites bilaterais, laterais e no infinito.",
+  integrate: "Calcule integrais simples e múltiplas.",
+  series: "Explore expansões de Taylor e Maclaurin.",
+  vector: "Calcule operações sobre funções e campos vetoriais.",
+};
 
-  const current = OPERATION_META[operation];
+const statuses: Record<string, string> = {
+  exact: "Resultado exato",
+  numeric: "Resultado numérico",
+  unknown: "Resultado inconclusivo",
+  does_not_exist: "O limite não existe",
+  divergent: "Integral divergente",
+  error: "Erro no cálculo",
+};
 
-  const handleOperationChange = (next: string) => {
-    const op = next as CalcOperation;
-    setOperation(op);
-    setLatex(OPERATION_META[op].preset.exprLatex);
-    setRequestedNotice(false);
+function createParams(): CalcParams {
+  return {
+    expression: "x^3",
+    variable: "x",
+    order: "1",
+    point: "0",
+    direction: "+-",
+    mode: "indefinite",
+    dimension: 2,
+    vectorOperation: "gradient",
+    components: ["", "", ""],
+    lower: ["0", "0", "0"],
+    upper: ["1", "1", "1"],
+    variables: ["x", "y", "z"],
+    degree: "5",
   };
+}
+
+function initialParams(): Record<CalcOperation, CalcParams> {
+  return {
+    diff: createParams(),
+    limit: createParams(),
+    integrate: createParams(),
+    series: createParams(),
+    vector: createParams(),
+  };
+}
+
+function replaceAt(items: string[], index: number, value: string) {
+  return items.map((item, i) => (i === index ? value : item));
+}
+
+function Label({ children }: { children: ReactNode }) {
+  return <span className="delhess-calc-label">{children}</span>;
+}
+
+function Field({
+  title,
+  value,
+  onChange,
+  readOnly = false,
+}: {
+  title: string;
+  value: string;
+  onChange?: (v: string) => void;
+  readOnly?: boolean;
+}) {
+  return (
+    <label className="delhess-calc-field">
+      <Label>{title}</Label>
+      <Input
+        className="delhess-calc-input"
+        value={value}
+        onChange={(event) => onChange?.(event.target.value)}
+        readOnly={readOnly}
+        autoComplete="off"
+        spellCheck={false}
+      />
+    </label>
+  );
+}
+
+type Choice = { value: string; label: string; disabled?: boolean };
+
+function Segments({
+  value,
+  onChange,
+  options,
+  label,
+  wide = false,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: Choice[];
+  label: string;
+  wide?: boolean;
+}) {
+  return (
+    <fieldset className="delhess-calc-field">
+      <legend className="delhess-calc-label mb-2">{label}</legend>
+      <div className={wide ? "delhess-calc-segments delhess-calc-segments-wide" : "delhess-calc-segments"}>
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={value === option.value}
+            disabled={option.disabled}
+            onClick={() => onChange(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Stepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  min: number;
+  max: number;
+  onChange: (v: string) => void;
+}) {
+  const parsed = Number(value);
+  const current = value !== "" && Number.isInteger(parsed) ? parsed : min;
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
 
   return (
-    <div className="space-y-6">
+    <div className="delhess-calc-field">
+      <Label>{label}</Label>
+      <div className="delhess-calc-stepper">
+        <button
+          type="button"
+          aria-label={`Diminuir ${label}`}
+          disabled={current <= min}
+          onClick={() => onChange(String(clamp(current - 1)))}
+        >
+          <Minus className="size-4" />
+        </button>
+        <input
+          aria-label={label}
+          inputMode="numeric"
+          value={value}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
+          onBlur={() => {
+            const next = String(clamp(current));
+            if (next !== value) onChange(next);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              onChange(String(clamp(current + (event.key === "ArrowUp" ? 1 : -1))));
+            }
+          }}
+        />
+        <button
+          type="button"
+          aria-label={`Aumentar ${label}`}
+          disabled={current >= max}
+          onClick={() => onChange(String(clamp(current + 1)))}
+        >
+          <Plus className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MathField({
+  title,
+  value,
+  onChange,
+  suffix,
+}: {
+  title: string;
+  value: string;
+  onChange: (v: string) => void;
+  suffix?: ReactNode;
+}) {
+  return (
+    <MathInput
+      label={title}
+      value={value}
+      onChange={onChange}
+      variant="compact"
+      placeholder="Digite..."
+      suffix={suffix}
+    />
+  );
+}
+
+const directionOptions = [
+  { value: "+-", label: "Bilateral", latex: "x\\to a" },
+  { value: "-", label: "Esquerda", latex: "x\\to a^{-}" },
+  { value: "+", label: "Direita", latex: "x\\to a^{+}" },
+] as const;
+
+function DirectionCards({
+  value,
+  onChange,
+}: {
+  value: CalcParams["direction"];
+  onChange: (value: CalcParams["direction"]) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="delhess-calc-label mb-2">Direção de aproximação</legend>
+      <div className="delhess-calc-directions">
+        {directionOptions.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            aria-pressed={value === item.value}
+            onClick={() => onChange(item.value)}
+          >
+            <span>{item.label}</span>
+            <MathRender latex={item.latex} displayMode={false} />
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function isInfinite(point: string) {
+  const normalized = point.trim().replace(/\s/g, "");
+  return ["oo", "+oo", "-oo", "\\infty", "+\\infty", "-\\infty", "∞", "+∞", "-∞"].includes(normalized);
+}
+
+function displayPoint(point: string) {
+  if (point === "oo" || point === "+oo") return "\\infty";
+  if (point === "-oo") return "-\\infty";
+  return point;
+}
+
+export function CalculatorPreview() {
+  const [op, setOp] = useState<CalcOperation>("diff");
+  const [params, setParams] = useState(initialParams);
+  const [seriesKind, setSeriesKind] = useState<"taylor" | "maclaurin">("maclaurin");
+  const calc = useCalculator();
+  const p = params[op];
+  const dim = p.dimension;
+  const vars = p.variables.slice(0, dim);
+  const fieldOperation = op === "vector" && (p.vectorOperation === "divergence" || p.vectorOperation === "curl");
+  let hasExplicitOperator = false;
+  try {
+    hasExplicitOperator = extractExplicitOperator(p.expression)?.operation === op;
+  } catch {
+    // Durante a edição, o operador pode estar incompleto.
+  }
+
+  function updateMany(values: Partial<CalcParams>) {
+    setParams((previous) => {
+      const old = previous[op];
+      let expression = old.expression;
+      // Alterar parâmetros estruturados deve alterar o cálculo, não ser
+      // ignorado pela precedência de um operador explícito no campo.
+      try {
+        const explicit = extractExplicitOperator(old.expression);
+        if (explicit?.operation === op) expression = explicit.expression;
+      } catch {
+        // Preserva a entrada incompleta para o usuário terminar de digitá-la.
+      }
+      return {
+        ...previous,
+        [op]: { ...old, expression, ...values },
+      };
+    });
+    calc.invalidate();
+  }
+
+  function update<K extends keyof CalcParams>(key: K, value: CalcParams[K]) {
+    updateMany({ [key]: value } as Partial<CalcParams>);
+  }
+
+  function changeExpression(value: string) {
+    setParams((previous) => {
+      const old = previous[op];
+      const next = { ...old, expression: value };
+      try {
+        const explicit = extractExplicitOperator(value);
+        if (explicit?.operation === op) {
+          next.variable = explicit.variable;
+          if (explicit.order !== undefined) next.order = String(explicit.order);
+          if (explicit.point !== undefined) next.point = displayPoint(explicit.point);
+          if (explicit.direction !== undefined) next.direction = explicit.direction;
+          if (explicit.operation === "integrate") {
+            next.mode = explicit.lower !== undefined || explicit.upper !== undefined ? "definite" : "indefinite";
+            if (explicit.lower !== undefined) next.lower = replaceAt(old.lower, 0, explicit.lower);
+            if (explicit.upper !== undefined) next.upper = replaceAt(old.upper, 0, explicit.upper);
+          }
+        }
+      } catch {
+        // Uma notação ainda incompleta é normal enquanto o usuário está digitando.
+      }
+      return { ...previous, [op]: next };
+    });
+    calc.invalidate();
+  }
+
+  function submit() {
+    const payload = op === "series" && seriesKind === "maclaurin" ? { ...p, point: "0" } : p;
+    void calc.calculate(op, payload);
+  }
+
+  return (
+    <div className="delhess-calculator space-y-6">
       <PageHeader
-        eyebrow="Preview de interface · Fase 1"
+        eyebrow="Motor matemático conectado"
         title="Calculadora Simbólica"
-        description="Layout, teclado MathLive, parâmetros, rolagem localizada de equações KaTeX e estrutura de passos prontos para integração com o motor SymPy."
-        actions={<VerificationBadge source="preview" />}
+        description="Calcule limites, derivadas, integrais, séries e operações vetoriais com o motor SymPy."
       />
-
-      <EngineStatusBanner state="preview" />
-
-      <Tabs value={operation} onValueChange={handleOperationChange}>
-        <TabsList aria-label="Operações de cálculo" className="w-full justify-start sm:w-auto">
-          {(Object.keys(OPERATION_META) as CalcOperation[]).map((op) => (
-            <TabsTrigger key={op} value={op}>
-              {OPERATION_META[op].label}
-            </TabsTrigger>
+      <Tabs value={op} onValueChange={(value) => {
+        setOp(value as CalcOperation);
+        calc.invalidate();
+      }}>
+        <TabsList aria-label="Operações de cálculo" className="w-full justify-start overflow-x-auto sm:w-auto">
+          {Object.entries(labels).map(([key, title]) => (
+            <TabsTrigger key={key} value={key}>{title}</TabsTrigger>
           ))}
         </TabsList>
 
-        <TabsContent value={operation} className="mt-5">
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-            {/* Painel de entrada */}
-            <Card className="min-w-0">
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle>{current.label}</CardTitle>
-                  <Badge variant="neutral">{current.preset.label}</Badge>
-                </div>
-                <CardDescription>{current.description}</CardDescription>
+        <TabsContent value={op} className="mt-5">
+          <div className="delhess-calc-layout">
+            <Card className="delhess-calc-card min-w-0">
+              <CardHeader className="space-y-1.5">
+                <CardTitle>{labels[op]}</CardTitle>
+                <CardDescription>{descriptions[op]}</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-5">
-                <MathInput
-                  value={latex}
-                  onChange={setLatex}
-                  contextOperation={operation}
-                  label="Expressão de entrada (MathLive)"
-                />
+              <CardContent className="delhess-calc-content">
+                {!fieldOperation && (
+                  <MathInput
+                    label={op === "vector" ? "Função escalar" : "Expressão matemática"}
+                    value={p.expression}
+                    onChange={changeExpression}
+                    contextOperation={op}
+                    variant="full"
+                  />
+                )}
 
-                {/* Parâmetros adaptáveis por operação */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                    <span>Variável</span>
-                    <Input
-                      value={variable}
-                      onChange={(e) => setVariable(e.target.value)}
-                      placeholder="x"
-                      className="font-mono"
-                    />
-                  </label>
-
-                  {(operation === "limit" ||
-                    operation === "integrate" ||
-                    operation === "series") && (
-                    <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                      <span>
-                        {operation === "limit"
-                          ? "Ponto (a)"
-                          : operation === "series"
-                            ? "Centro (x₀)"
-                            : "Limite inf."}
-                      </span>
-                      <Input
-                        value={paramA}
-                        onChange={(e) => setParamA(e.target.value)}
-                        placeholder="0"
-                        className="font-mono"
-                      />
-                    </label>
-                  )}
-
-                  {(operation === "integrate" || operation === "series") && (
-                    <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                      <span>
-                        {operation === "series" ? "Ordem (n)" : "Limite sup."}
-                      </span>
-                      <Input
-                        value={paramB}
-                        onChange={(e) => setParamB(e.target.value)}
-                        placeholder={operation === "series" ? "5" : "b"}
-                        className="font-mono"
-                      />
-                    </label>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
-                  <Button
-                    type="button"
-                    size="lg"
-                    className="w-full rounded-full sm:w-auto"
-                    onClick={() => setRequestedNotice(true)}
-                  >
-                    <Sparkles className="size-4" />
-                    <span>Calcular (Preview UI)</span>
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => setLatex(current.preset.exprLatex)}
-                    className="min-h-10 cursor-pointer text-xs font-medium text-accent-soft transition-colors hover:underline"
-                  >
-                    Restaurar exemplo
-                  </button>
-                </div>
-
-                {requestedNotice && (
-                  <p
-                    role="status"
-                    className="rounded-xl border border-accent-warm/30 bg-accent-warm-surface px-3.5 py-2.5 text-xs leading-relaxed text-foreground"
-                  >
-                    Cálculo simbólico real ainda não conectado. Na{" "}
-                    <strong>Fase 2</strong> o microserviço FastAPI + SymPy será
-                    construído e, na <strong>Fase 3</strong>, este botão enviará
-                    o LaTeX para <code className="font-mono">POST /api/calc/{operation}</code>.
+                {hasExplicitOperator && !fieldOperation && (
+                  <p className="text-xs text-muted-foreground">
+                    Alterar um parâmetro abaixo mantém a função e substitui a notação explícita pelo cálculo estruturado.
                   </p>
                 )}
+
+                {op === "diff" && (
+                  <div className="delhess-calc-grid">
+                    <Field title="Variável de derivação" value={p.variable} onChange={(v) => update("variable", v)} />
+                    <Stepper label="Ordem da derivada" value={p.order} min={1} max={8} onChange={(v) => update("order", v)} />
+                  </div>
+                )}
+
+                {op === "limit" && (
+                  <div className="delhess-calc-section">
+                    <div className="delhess-calc-grid delhess-calc-limit-grid">
+                      <Field title="Variável" value={p.variable} onChange={(v) => update("variable", v)} />
+                      <MathField
+                        title="Ponto de aproximação"
+                        value={p.point}
+                        onChange={(v) => update("point", v)}
+                        suffix={
+                          <>
+                            <button
+                              type="button"
+                              aria-label="Infinito negativo"
+                              onClick={() => update("point", "-\\infty")}
+                              className="delhess-calc-infinity"
+                            >
+                              <span className="inline-flex items-center" aria-hidden="true">
+                                <Minus className="size-3" />
+                                <InfinityIcon className="size-4" />
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              aria-label="Infinito positivo"
+                              onClick={() => update("point", "\\infty")}
+                              className="delhess-calc-infinity"
+                            >
+                              <span className="inline-flex items-center" aria-hidden="true">
+                                <Plus className="size-3" />
+                                <InfinityIcon className="size-4" />
+                              </span>
+                            </button>
+                          </>
+                        }
+                      />
+                    </div>
+                    {!isInfinite(p.point) && <DirectionCards value={p.direction} onChange={(v) => update("direction", v)} />}
+                  </div>
+                )}
+
+                {op === "integrate" && (
+                  <div className="delhess-calc-section">
+                    <Segments
+                      label="Tipo de integral"
+                      value={p.mode === "multiple" ? (dim === 2 ? "double" : "triple") : p.mode}
+                      wide
+                      options={[
+                        { value: "indefinite", label: "Indefinida" },
+                        { value: "definite", label: "Definida" },
+                        { value: "double", label: "Dupla" },
+                        { value: "triple", label: "Tripla" },
+                      ]}
+                      onChange={(v) => {
+                        if (v === "double" || v === "triple") updateMany({ mode: "multiple", dimension: v === "double" ? 2 : 3 });
+                        else update("mode", v as CalcParams["mode"]);
+                      }}
+                    />
+                    {p.mode === "indefinite" ? (
+                      <Field title="Variável de integração" value={p.variable} onChange={(v) => update("variable", v)} />
+                    ) : (
+                      <div className="delhess-calc-section">
+                        {Array.from({ length: p.mode === "multiple" ? dim : 1 }, (_, i) => (
+                          <div key={i} className="delhess-calc-bound">
+                            {p.mode === "multiple" && <Label>{i === 0 ? "Integral interna" : i === dim - 1 ? "Integral externa" : "Integral intermediária"}</Label>}
+                            <div className="delhess-calc-grid delhess-calc-bound-grid">
+                              <Field
+                                title="Variável"
+                                value={p.mode === "multiple" ? vars[i] : p.variable}
+                                onChange={(v) => p.mode === "multiple" ? update("variables", replaceAt(p.variables, i, v)) : update("variable", v)}
+                              />
+                              <MathField title="Inferior" value={p.lower[i]} onChange={(v) => update("lower", replaceAt(p.lower, i, v))} />
+                              <MathField title="Superior" value={p.upper[i]} onChange={(v) => update("upper", replaceAt(p.upper, i, v))} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {op === "series" && (
+                  <div className="delhess-calc-section">
+                    <Segments
+                      label="Expansão"
+                      value={seriesKind}
+                      options={[{ value: "taylor", label: "Taylor" }, { value: "maclaurin", label: "Maclaurin" }]}
+                      onChange={(v) => {
+                        setSeriesKind(v as "taylor" | "maclaurin");
+                        calc.invalidate();
+                      }}
+                    />
+                    <div className="delhess-calc-grid delhess-calc-series-grid">
+                      <Field title="Variável" value={p.variable} onChange={(v) => update("variable", v)} />
+                      {seriesKind === "maclaurin" ? <Field title="Centro" value="0" readOnly /> : <MathField title="Centro" value={p.point} onChange={(v) => update("point", v)} />}
+                      <Stepper label="Grau da expansão" value={p.degree} min={0} max={12} onChange={(v) => update("degree", v)} />
+                    </div>
+                  </div>
+                )}
+
+                {op === "vector" && (
+                  <div className="delhess-calc-section">
+                    <Segments
+                      label="Operação vetorial"
+                      value={p.vectorOperation}
+                      wide
+                      options={[
+                        { value: "gradient", label: "Gradiente" },
+                        { value: "hessian", label: "Hessiana" },
+                        { value: "divergence", label: "Divergente" },
+                        { value: "curl", label: "Rotacional" },
+                      ]}
+                      onChange={(v) => updateMany({
+                        vectorOperation: v as CalcParams["vectorOperation"],
+                        ...(v === "curl" ? { dimension: 3 as const } : {}),
+                      })}
+                    />
+                    <Segments
+                      label="Dimensão"
+                      value={String(dim)}
+                      options={[
+                        { value: "2", label: "2D", disabled: p.vectorOperation === "curl" },
+                        { value: "3", label: "3D" },
+                      ]}
+                      onChange={(v) => update("dimension", Number(v) as 2 | 3)}
+                    />
+                    <div className="delhess-calc-grid delhess-calc-variable-grid">
+                      {vars.map((v, i) => (
+                        <Field key={i} title={`Variável ${i + 1}`} value={v} onChange={(next) => update("variables", replaceAt(p.variables, i, next))} />
+                      ))}
+                    </div>
+                    {fieldOperation && (
+                      <div className="delhess-calc-section">
+                        {vars.map((_, i) => (
+                          <MathField key={i} title={`Componente ${["P", "Q", "R"][i]}`} value={p.components[i]} onChange={(v) => update("components", replaceAt(p.components, i, v))} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <Button
+                  type="button"
+                  disabled={calc.loading}
+                  onClick={submit}
+                  className="delhess-calc-submit w-full"
+                >
+                  <Sparkles className="size-4" />
+                  {calc.loading ? "Calculando…" : "Calcular"}
+                </Button>
+                {calc.error && <p role="alert" className="delhess-calc-error">{calc.error}</p>}
               </CardContent>
             </Card>
 
-            {/* Painel de resultado (explicitamente preview) */}
-            <Card className="min-w-0">
-              <CardHeader className="border-b border-border/70 pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle>Saída demonstrativa</CardTitle>
-                  <VerificationBadge source="preview" />
-                </div>
-                <CardDescription>
-                  Representação visual do contrato planejado (D7) — não é um
-                  resultado calculado pelo backend.
-                </CardDescription>
+            <Card className="min-w-0 self-start" aria-live="polite">
+              <CardHeader className="space-y-2">
+                <CardTitle>Resultado do motor</CardTitle>
+                {calc.result && (
+                  <CardDescription className={`delhess-result-status delhess-result-${calc.result.status}`}>
+                    {statuses[calc.result.status] ?? "Resultado"}
+                  </CardDescription>
+                )}
               </CardHeader>
-              <CardContent className="space-y-4 pt-5">
-                <div className="rounded-2xl border border-border bg-surface-subtle px-4 py-4">
-                  <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-                    Entrada atual (renderizada em KaTeX)
-                  </p>
-                  <MathRender
-                    displayMode
-                    latex={latex || "\\text{(vazio)}"}
-                    className="text-foreground"
-                  />
-                </div>
-
-                <div className="rounded-2xl border border-accent-warm/30 bg-accent-warm-surface/60 px-4 py-4">
-                  <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-accent-warm">
-                    Exemplo de saída · não verificado pelo SymPy
-                  </p>
-                  <MathRender
-                    displayMode
-                    latex={current.preset.previewResultLatex}
-                    className="text-lg text-foreground"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <CopyMathButton
-                    value={current.preset.previewResultLatex}
-                    label="Copiar LaTeX"
-                  />
-                  <CopyMathButton
-                    value={current.preset.previewSympy}
-                    label="Copiar SymPy"
-                  />
-                </div>
-
-                {/* Acordeão de passos */}
-                <div className="overflow-hidden rounded-2xl border border-border">
-                  <button
-                    type="button"
-                    onClick={() => setStepsOpen((prev) => !prev)}
-                    aria-expanded={stepsOpen}
-                    className="flex min-h-12 w-full cursor-pointer items-center justify-between bg-surface-subtle/60 px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-surface-subtle"
-                  >
-                    <span>
-                      Passos demonstrativos ({current.preset.steps.length})
-                    </span>
-                    {stepsOpen ? (
-                      <ChevronUp className="size-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown className="size-4 text-muted-foreground" />
-                    )}
-                  </button>
-
-                  {stepsOpen && (
-                    <ol className="divide-y divide-border bg-surface">
-                      {current.preset.steps.map((step, index) => (
-                        <li key={step.rule} className="space-y-2 p-4">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-tint font-mono text-xs font-medium text-accent-soft">
-                              {index + 1}
-                            </span>
-                            <span className="text-sm font-medium text-foreground">
-                              {step.rule}
-                            </span>
-                          </div>
-                          <div className="rounded-xl border border-border/80 bg-surface-subtle/60 px-3 py-2.5">
-                            <MathRender displayMode latex={step.latex} />
-                          </div>
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {step.note}
-                          </p>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </div>
+              <CardContent className="space-y-3">
+                {calc.loading && <p className="text-sm text-muted-foreground">Calculando com o motor simbólico…</p>}
+                {!calc.loading && !calc.result && <p className="text-sm text-muted-foreground">O resultado aparecerá após o cálculo.</p>}
+                {calc.result?.result_latex && (
+                  <div className="delhess-calc-result">
+                    <MathRender latex={calc.result.result_latex} displayMode className="text-lg" />
+                  </div>
+                )}
+                {calc.result?.approx_value != null && <p className="text-sm">Aproximação: <code>{calc.result.approx_value}</code></p>}
+                {calc.result?.meta?.limit_kind === "infinite" && <p className="text-sm text-muted-foreground">O motor identificou limite infinito.</p>}
+                {calc.result?.meta?.expansion_kind === "truncated" && <p className="text-sm text-muted-foreground">Expansão truncada com resto assintótico fornecido pelo motor.</p>}
+                {calc.result?.warnings?.map((warning, i) => <p key={i} className="text-sm text-muted-foreground">{warning}</p>)}
+                {calc.result?.status === "unknown" && !calc.result.result_latex && <p className="text-sm text-muted-foreground">O motor não conseguiu determinar o resultado.</p>}
+                {calc.result?.status === "error" && <p role="alert" className="delhess-calc-error">O motor informou um erro no cálculo.</p>}
               </CardContent>
             </Card>
           </div>

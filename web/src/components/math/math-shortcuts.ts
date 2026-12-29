@@ -1,4 +1,4 @@
-import type { ComponentType, SVGProps } from "react";
+﻿import type { ComponentType, SVGProps } from "react";
 import {
   AbsIcon,
   ContourIntegralIcon,
@@ -105,8 +105,8 @@ export const MATH_SHORTCUTS: MathShortcut[] = [
   { id: "diff", label: "Derivada ordinária", latex: "\\frac{d}{dx}\\left(#?\\right)", category: "differential", icon: DerivativeIcon },
   { id: "diff2", label: "2ª derivada", latex: "\\frac{d^2}{dx^2}\\left(#?\\right)", category: "differential", icon: SecondDerivativeIcon },
   { id: "partial", label: "Derivada parcial", latex: "\\frac{\\partial}{\\partial x}\\left(#?\\right)", category: "differential", icon: PartialIcon },
-  { id: "lim", label: "Limite", latex: "\\lim_{x \\to #?}", category: "differential", icon: LimitIcon },
-  { id: "lim-side", label: "Limite lateral", latex: "\\lim_{x \\to #?^{+}}", category: "differential", icon: OneSidedLimitIcon },
+  { id: "lim", label: "Limite", latex: "\\lim_{x \\to #?} #?", category: "differential", icon: LimitIcon },
+  { id: "lim-side", label: "Limite lateral", latex: "\\lim_{x \\to #?^{+}} #?", category: "differential", icon: OneSidedLimitIcon },
 
   // Cálculo integral
   { id: "int", label: "Integral indefinida", latex: "\\int #? \\, dx", category: "integral", icon: IntegralIcon },
@@ -137,9 +137,9 @@ export const PRIMARY_SHORTCUT_IDS = [
 export const CONTEXT_SHORTCUT_IDS: Record<MathContextOperation, string[]> = {
   diff: ["diff", "diff2", "partial", "ln"],
   limit: ["lim", "lim-side", "sin", "exp"],
-  integrate: ["int", "defint", "iint", "oint"],
-  series: ["sum", "prod", "sub", "euler"],
-  vector: ["grad", "div", "curl", "matrix"],
+  integrate: ["frac", "sqrt", "sin", "exp"],
+  series: ["sin", "exp", "euler"],
+  vector: ["frac", "sqrt", "sin", "cos"],
 };
 
 export function getShortcutsByIds(ids: string[]): MathShortcut[] {
