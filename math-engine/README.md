@@ -1,6 +1,6 @@
 # DelHess Math Engine
 
-Serviço stateless implementado na Fase 2: FastAPI + SymPy, sem banco de dados. Na Fase 3 a calculadora web passou a consumi-lo através do Route Handler do Next.js; sua validação final de ponta a ponta ainda está pendente. A API calcula/verifica apenas o que consegue decidir simbolicamente; etapas didáticas não são geradas.
+Serviço stateless implementado na Fase 2: FastAPI + SymPy, sem banco de dados. Na Fase 3 a calculadora web passou a consumi-lo através do Route Handler do Next.js; a integração funcional básica foi validada manualmente pelo desenvolvedor. A API calcula/verifica apenas o que consegue decidir simbolicamente; etapas didáticas não são geradas.
 
 ## Instalação e execução
 
@@ -26,15 +26,30 @@ export MATH_ENGINE_API_KEY='chave-local-de-desenvolvimento'
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-`MATH_ENGINE_API_KEY` deve ser configurada no ambiente do serviço, nunca commitada. O arquivo `.env.example` documenta limites ajustáveis; as instruções exportam explicitamente as variáveis do processo. `/health` não exige autenticação.
+Se o ambiente virtual e suas dependências já existirem, não é necessário recriá-lo a cada execução.
+
+`MATH_ENGINE_API_KEY` deve ser configurada no ambiente do serviço, nunca commitada. Trata-se de uma chave escolhida pelo desenvolvedor e compartilhada com o Next.js, não uma credencial do Gemini ou de outro fornecedor. O valor acima é fictício e destinado exclusivamente ao desenvolvimento local; use uma chave aleatória forte em produção. A exportação é válida para o terminal atual e seus processos filhos; ao abrir outro terminal, configure a variável novamente antes de iniciar o Uvicorn.
+
+O arquivo `.env.example` documenta limites ajustáveis; este procedimento exporta explicitamente as variáveis do processo, sem presumir carregamento automático de `.env`. `/health` não exige autenticação.
 
 ### Integração web
 
-No `web/.env.local`, defina `MATH_ENGINE_URL=http://127.0.0.1:8000` e `MATH_ENGINE_API_KEY` com a mesma chave configurada no processo Python. O navegador usa `POST /api/calc/[operation]` no Next.js; o cliente exclusivamente servidor encaminha ao `/calc/{operation}` do FastAPI. LaTeX é convertido no frontend para a gramática ASCII do motor. Não são necessários Neon ou Gemini para a calculadora. Para executar os dois serviços, veja o [README do projeto](../README.md).
+No arquivo `web/.env.local`, defina (ou ajuste, preservando as demais variáveis):
+
+```env
+MATH_ENGINE_URL=http://127.0.0.1:8000
+MATH_ENGINE_API_KEY=chave-local-de-desenvolvimento
+```
+
+A chave precisa ser idêntica à configurada no processo Python. Reinicie os serviços após alterar as configurações. O navegador usa `POST /api/calc/[operation]` no Next.js; o cliente exclusivamente servidor encaminha ao `/calc/{operation}` do FastAPI, enviando `X-API-Key`. Não use `NEXT_PUBLIC_` na chave nem versione os arquivos reais de ambiente. LaTeX é convertido no frontend para a gramática ASCII do motor. Não são necessários Neon ou Gemini para a calculadora. Para executar os dois serviços, veja o [README do projeto](../README.md).
+
+### Verificação de funcionamento
+
+Com o motor ativo, a rota pública `http://127.0.0.1:8000/health` deve responder com o estado do serviço. Para testar cálculos diretamente, use o Swagger em `http://127.0.0.1:8000/docs` e informe a chave local no botão **Authorize**. A integração completa também pode ser testada na página `http://localhost:3000/calculator`.
 
 ## Rotas e autenticação
 
-As rotas abaixo exigem `X-API-Key`; o esquema aparece como `MathEngineApiKey` no OpenAPI e no botão **Authorize** do Swagger (`/docs`).
+As rotas abaixo exigem `X-API-Key`; o esquema aparece como `MathEngineApiKey` no OpenAPI e no botão **Authorize** do Swagger (`/docs`). A exceção é `GET /health`, que permanece público.
 
 | Método e rota | Operação |
 | --- | --- |
@@ -126,11 +141,11 @@ Padrões e tetos internos: expressão até 500 caracteres, 120 nós AST, profund
 
 ## Testes
 
-Com `.venv313` ativo na pasta `math-engine`:
+Com `.venv313` ativo na pasta `math-engine/`:
 
 ```powershell
 python -m pytest -q
 python -m compileall -q app tests
 ```
 
-Os testes cobrem matemática, contratos, autenticação/OpenAPI, domínios, parsing hostil, serialização e isolamento spawn/timeout.
+Os testes cobrem matemática, contratos, autenticação/OpenAPI, domínios, parsing hostil, serialização e isolamento spawn/timeout. A suíte de 48 testes passou no encerramento da Fase 2. Os ajustes finais da Fase 3 foram realizados no frontend sem modificar o contrato do motor.

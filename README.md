@@ -63,9 +63,9 @@ Stack atual e planejada para o MVP. Os módulos 2D/3D, Auth, IA e deploy ainda n
 
 ## ✨ Funcionalidades (MVP)
 
-O motor independente (Fase 2) e a integração da calculadora (Fase 3.1–3.4) estão implementados. A Fase 3.5 atualiza documentação e busca; a validação final (3.6) ainda está pendente. Os demais módulos abaixo descrevem o escopo planejado do MVP, não funcionalidades já conectadas.
+O motor independente (Fase 2) e a calculadora integrada (Fase 3) estão implementados. A pesquisa, a documentação e a validação manual da calculadora básica foram concluídas; o build final de produção ainda precisa ser confirmado no ambiente local. Os demais módulos abaixo descrevem o escopo planejado do MVP, não funcionalidades já conectadas.
 
-**1. 🧮 Calculadora Simbólica (`/calculator`) — integração implementada:**
+**1. 🧮 Calculadora Simbólica (`/calculator`) — escopo funcional básico concluído:**
 
 | Operação | Cobertura atual |
 | :--- | :--- |
@@ -75,9 +75,11 @@ O motor independente (Fase 2) e a integração da calculadora (Fase 3.1–3.4) e
 | Séries | Taylor e Maclaurin regulares, grau 0–12 |
 | Vetorial | Gradiente, Hessiana e divergente em 2D/3D; rotacional em 3D |
 
-Entrada visual via MathLive; os parâmetros estruturados são convertidos em payloads validados pelo Next.js e enviados ao FastAPI. A interface renderiza resultados LaTeX com KaTeX, matrizes, vetores, aproximações fornecidas pelo motor e estados matemáticos distintos. Não há geração de passos didáticos nem fallback numérico implementados.
+Entrada visual via MathLive; os parâmetros estruturados e a notação explícita suportada são convertidos em payloads validados pelo Next.js e enviados ao FastAPI. A interface renderiza resultados LaTeX com KaTeX, matrizes, vetores em linha e coluna (gradiente e rotacional), aproximações fornecidas pelo motor e estados matemáticos distintos.
 
-**Pendências do escopo original:** histórico local/persistente, permalink do cálculo (expressão e parâmetros), cópia LaTeX/código SymPy, derivação implícita de equações e geração/apresentação de passos verificáveis. Veja [ROADMAP.md](./ROADMAP.md).
+Os atalhos de integral iniciam modelos vazios e permitem a progressão definida → dupla → tripla, sincronizando variáveis e limites sem reutilizar os valores do cálculo anterior. A validação distingue expressões incompletas, campos vazios e divisão por zero literal. Não há geração de passos didáticos nem fallback numérico implementados.
+
+**Pendências do escopo original:** histórico local/persistente, permalink do cálculo (expressão e parâmetros), cópia LaTeX/código SymPy, derivação implícita de equações e geração/apresentação de passos verificáveis. Esses itens permanecem planejados, não foram declarados concluídos. Veja [ROADMAP.md](./ROADMAP.md).
 
 **2. 📐 Estúdio de Gráficos 2D & 3D:**
 Funções, curvas paramétricas e polares, superfícies `z = f(x, y)`, curvas de nível, plano tangente e campos vetoriais, com sliders fluidos avaliados direto no navegador e link compartilhável.
@@ -111,7 +113,13 @@ Aulas concluídas, erros agrupados por categoria e revisões pendentes.
 
 ## 🚀 Execução local
 
-Pré-requisitos: Node.js 22.12+ compatível com os pacotes do projeto, npm e Python 3.13. Use os dois serviços em terminais separados, a partir da raiz do repositório.
+Pré-requisitos: Node.js 22.12+ compatível com os pacotes do projeto, npm e Python 3.13. Execute os dois serviços em terminais separados, a partir da raiz do repositório.
+
+### Configuração da chave do motor
+
+A variável `MATH_ENGINE_API_KEY` é uma chave compartilhada exclusivamente entre o servidor Next.js e o FastAPI. Você define a sua própria chave local; não é necessário solicitar uma API key a um fornecedor externo, criar conta Neon ou configurar Gemini para utilizar a calculadora.
+
+Os dois serviços devem usar **exatamente o mesmo valor**. Os exemplos a seguir utilizam `chave-local-de-desenvolvimento`, um valor fictício para uso local. Em produção, utilize uma chave aleatória forte nos ambientes privados de ambos os serviços.
 
 **Terminal 1 — Motor matemático (PowerShell)**
 
@@ -123,7 +131,7 @@ $env:MATH_ENGINE_API_KEY = "chave-local-de-desenvolvimento"
 .\.venv313\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Se o ambiente virtual já existir, não é necessário recriá-lo. Para Linux/macOS e detalhes do contrato, consulte [math-engine/README.md](./math-engine/README.md).
+Se o ambiente virtual já existir, não é necessário recriá-lo ou reinstalar dependências a cada inicialização. A variável `$env:MATH_ENGINE_API_KEY` pertence ao terminal atual: defina-a novamente ao abrir outro terminal e inicie o Uvicorn nesse mesmo processo. O procedimento não depende de carregamento automático de `math-engine/.env`. Para Linux/macOS e detalhes do contrato, consulte [math-engine/README.md](./math-engine/README.md).
 
 **Terminal 2 — Interface web (PowerShell)**
 
@@ -132,20 +140,30 @@ cd web
 npm ci
 ```
 
-Crie ou ajuste `web/.env.local` (não sobrescreva variáveis existentes):
+Execute `npm ci` na instalação inicial ou quando for necessário sincronizar dependências. Crie ou ajuste `web/.env.local` (não sobrescreva variáveis existentes):
 
 ```env
 MATH_ENGINE_URL=http://127.0.0.1:8000
 MATH_ENGINE_API_KEY=chave-local-de-desenvolvimento
 ```
 
-Use a mesma chave do motor. A chave acima serve somente para desenvolvimento local; em produção use uma chave aleatória forte, mantida exclusivamente no servidor. Os templates [web/.env.example](./web/.env.example) e [math-engine/.env.example](./math-engine/.env.example) listam as variáveis, incluindo integrações futuras.
+Salve o arquivo e inicie a aplicação:
 
 ```powershell
 npm run dev
 ```
 
-Abra `http://localhost:3000/calculator`. A saúde do motor pode ser verificada em `http://127.0.0.1:8000/health`. Se o Next.js informar que a porta 3000 está ocupada pelo mesmo projeto, utilize o servidor já aberto.
+Abra `http://localhost:3000/calculator`. A saúde do motor pode ser verificada em `http://127.0.0.1:8000/health`. Se o Next.js informar que a porta 3000 está ocupada pelo mesmo projeto, utilize o servidor existente. Reinicie-o após alterações no arquivo de ambiente.
+
+**Segurança:** nunca versione `web/.env.local`, outros arquivos de ambiente reais ou credenciais. Não use o prefixo `NEXT_PUBLIC_` na chave do motor. Os templates [web/.env.example](./web/.env.example) e [math-engine/.env.example](./math-engine/.env.example) documentam as variáveis sem armazenar segredos.
+
+### Diagnóstico rápido
+
+| Sintoma | Verificação |
+| :--- | :--- |
+| Motor indisponível | Verifique se o Uvicorn está ativo e se `http://127.0.0.1:8000/health` responde. |
+| Chave inválida / credencial rejeitada | Verifique se os valores de `MATH_ENGINE_API_KEY` no Python e no Next.js são idênticos; reinicie os serviços após alterações. |
+| Configuração ausente | Confirme a existência de `web/.env.local`, as duas variáveis e a exportação da chave no terminal do motor. |
 
 ### Testes
 
@@ -165,18 +183,18 @@ Na pasta `math-engine/`:
 .\.venv313\Scripts\python.exe -m compileall -q app tests
 ```
 
-Testes unitários e mocks HTTP não substituem a validação real no navegador com os dois serviços ativos.
+A validação manual com os serviços conectados foi aprovada pelo desenvolvedor. O motor teve 48 testes Python aprovados na Fase 2 e não foi alterado nos ajustes finais da calculadora. Após as últimas correções da Fase 3, 75 testes isolados de lógica passaram no ambiente de revisão; isso não substitui a execução da suíte completa do projeto, do lint, typecheck e do build final no ambiente local.
 
 ---
 
 ## 📄 Documentação
 
-**Sequência de desenvolvimento:** Fases 0–2 concluídas; Fase 3 com a calculadora integrada e documentação revisada, ainda sujeita à validação final e às pendências do escopo; Fase 4 — Visual; Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP.
+**Sequência de desenvolvimento:** Fases 0–2 concluídas; Fase 3 com escopo funcional básico concluído e validação manual aprovada (build final a confirmar); Fase 4 — Visual (próxima etapa); Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP.
 
 A pesquisa global local, sem IA, oferece autocomplete, correspondência aproximada e atalhos para as operações da calculadora. Os resultados disponíveis abrem a categoria e, quando aplicável, a modalidade correspondente, como Hessiana, integral dupla ou Taylor. Os demais módulos permanecem identificados como preview ou planejados. Esses atalhos não são permalinks de cálculos preenchidos.
 
 - **[ARCHITECTURE.md](./ARCHITECTURE.md):** arquitetura `web/` + `math-engine/`, fluxos, segurança, deploy e pontos de extensão.
-- **[ROADMAP.md](./ROADMAP.md):** próximas funcionalidades (Corretor por foto, EDOs/Laplace/Fourier, Regiões 3D, Comparador de Métodos, Gerador de Exercícios e Modo Simulado).
+- **[ROADMAP.md](./ROADMAP.md):** próximos passos e funcionalidades (Corretor por foto, EDOs/Laplace/Fourier, Regiões 3D, Comparador de Métodos, Gerador de Exercícios e Modo Simulado).
 - **[web/prisma/schema.prisma](./web/prisma/schema.prisma)** & **[web/prisma.config.ts](./web/prisma.config.ts):** modelagem do banco e configuração do Prisma 7.
 
 ---

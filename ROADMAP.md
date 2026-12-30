@@ -8,15 +8,15 @@ O MVP (ver [ARCHITECTURE.md](./ARCHITECTURE.md)) é propositalmente enxuto. Este
 
 ## Sequência de desenvolvimento do MVP
 
-Esta sequência sincroniza o roadmap com a execução atual. As fases 0, 1 e 2 estão concluídas; a Fase 3 está em implementação/validação e as fases seguintes permanecem planejadas. A fase de visualização originalmente referida como Fase 2 passa a ser Fase 4, após o motor independente e sua integração à calculadora.
+Esta sequência sincroniza o roadmap com a execução atual. As fases 0, 1 e 2 estão concluídas; a Fase 3 teve seu escopo funcional básico validado e encerra a entrega da calculadora conectada. A próxima fase é a Fase 4 — Visual. O build final e o registro Git precisam ser confirmados no ambiente local; as demais funcionalidades planejadas e as pendências do escopo original continuam registradas abaixo.
 
 | Fase | Escopo | Estado |
 | :--- | :--- | :--- |
 | **0 — Fundação** | Configuração e infraestrutura inicial do projeto | Concluída |
 | **1 — Interface** | Identidade visual, responsividade, navegação, componentes matemáticos e interfaces demonstrativas | Concluída; previews não são funcionalidades conectadas |
 | **2 — Motor matemático** | Serviço independente FastAPI + SymPy, parser, solvers, segurança e testes | Concluída |
-| **3 — Calculadora integrada** | Integração do frontend com o motor, resultados, passos e histórico | 3.1–3.4 implementadas; 3.5 revisão de docs e busca; 3.6 pendente |
-| **4 — Visual** | Estúdio 2D/3D, permalinks e laboratórios | Planejada |
+| **3 — Calculadora integrada** | Integração do frontend com o motor e apresentação de resultados; passos e histórico adiados | Escopo funcional básico concluído; build final a confirmar |
+| **4 — Visual** | Estúdio 2D/3D, permalinks e laboratórios | Próxima fase; não iniciada |
 | **5 — IA verificada** | Tutor Gemini com ferramentas simbólicas e cota diária | Planejada |
 | **6 — Corretor + Caderno de Erros** | Verificação de passos, dicas e SM-2 | Planejada |
 | **7 — Acabamento** | Pegadinhas, formulário, dashboard, aulas e demo | Planejada |
@@ -29,14 +29,14 @@ Esta sequência sincroniza o roadmap com a execução atual. As fases 0, 1 e 2 e
 | **3.2 — Camada de comunicação** | Contratos, cliente HTTP, Route Handler, segurança e testes de API | Implementada |
 | **3.3 — Operações matemáticas** | Derivadas, limites, integrais múltiplas, séries e cálculo vetorial | Implementada |
 | **3.4 — Interface e experiência** | Campos, labels, foco, estados, MathLive e apresentação dos resultados | Implementada; revisão visual local aprovada pelo desenvolvedor |
-| **3.5 — Documentação** | README, arquitetura, roadmap, configuração e busca global | Revisada; aplicar alterações e executar regressões |
-| **3.6 — Validação final** | Testes completos, navegador, build, integração real, commit e push | Pendente |
+| **3.5 — Documentação** | README, arquitetura, roadmap, configuração e busca global | Implementada; documentação consolidada e presets validados |
+| **3.6 — Validação final** | Regressões, navegador, integração real, build e registro Git | Validação funcional aprovada; build final e commit/push a confirmar |
 
-O estado **implementada** não substitui a validação final de integração. A busca marca como disponíveis as operações com implementação conectada, não a existência de uma prova ou a conclusão integral do MVP.
+A validação funcional da calculadora foi aprovada pelo desenvolvedor, inclusive integrais múltiplas, atalhos vazios, formas de vetor e erros de entrada. O ambiente de revisão executou 75 testes de lógica com sucesso após os últimos ajustes. A busca marca como disponíveis as operações efetivamente conectadas; isso não equivale à existência de uma demonstração didática, nem à conclusão de todo o MVP.
 
 ### Pendências do escopo original da calculadora
 
-As seguintes capacidades não constam como implementadas na versão atual. Permanecem no escopo planejado da calculadora e devem ser avaliadas antes de declarar sua fase integralmente concluída; este registro não altera as prioridades das demais fases.
+As seguintes capacidades não constam como implementadas na versão atual. Foram mantidas como pendências explícitas do escopo original, sem bloquear a transição para a Fase 4 após a validação técnica final da calculadora básica. A etapa exata de entrega desses itens ainda deve ser planejada; este registro não amplia nem antecipa a Fase 4.
 
 - [ ] Permalink que reproduza expressão e parâmetros (os links de busca abrem somente presets).
 - [ ] Histórico recente local e futura sincronização/persistência.
@@ -46,12 +46,13 @@ As seguintes capacidades não constam como implementadas na versão atual. Perma
 
 ### Checklist da validação 3.6
 
-- [ ] Executar `npm test`, `npm run lint`, `npm run typecheck` e `npm run build`.
-- [ ] Executar pytest e compileall no ambiente Python 3.13.
-- [ ] Validar os cinco grupos de operações com Next.js e FastAPI ativos; incluir Hessiana, divergente, rotacional, integral múltipla, limite inexistente, integral divergente e expressão inválida.
-- [ ] Conferir a pesquisa e os presets de navegação, destinos desconhecidos e estados dos módulos futuros.
-- [ ] Conferir responsividade, temas, teclado matemático, controles, erros e cancelamento.
-- [ ] Documentar resultados e eventuais limitações; revisar pendências do escopo original e registrar decisões antes do fechamento.
+- [ ] Registrar os resultados finais de `npm test`, `npm run lint`, `npm run typecheck` e `npm run build` no repositório local. Os testes de lógica executados isoladamente passaram (75/75).
+- [x] Testar o motor independente com pytest e compileall no ambiente Python 3.13 (48 testes aprovados na Fase 2; backend preservado nos ajustes finais da Fase 3).
+- [x] Validar os cinco grupos de operações com Next.js e FastAPI ativos; incluir Hessiana, divergente, rotacional, integral múltipla, limite inexistente, integral divergente e expressão inválida.
+- [x] Conferir a pesquisa e os presets de navegação, destinos desconhecidos e estados dos módulos futuros.
+- [x] Conferir responsividade, temas, teclado matemático, controles, erros e sequência de interações no navegador, conforme testes manuais do desenvolvedor.
+- [x] Documentar resultados, limitações e pendências do escopo original da calculadora básica.
+- [x] Documentar a configuração local de `MATH_ENGINE_URL` e `MATH_ENGINE_API_KEY`, sem versionar credenciais.
 - [ ] Revisar diff, garantir ausência de segredos e executar commit/push.
 
 Os itens numerados abaixo mantêm sua ordem e conteúdo. Suas dependências devem ser lidas considerando as novas fases acima; funcionalidades futuras e a expansão curricular continuam fora do escopo imediato do MVP.

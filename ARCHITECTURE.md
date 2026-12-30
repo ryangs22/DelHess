@@ -138,7 +138,7 @@ DelHess/
 │   │   └── lib/
 │   │       ├── ai.ts                 # Prompts + tools (SymPy) + cliente Gemini
 │   │       ├── math-engine-client.ts # Cliente HTTP exclusivamente servidor
-│   │       ├── calculator/          # contracts, latex-parser, explicit-operator, build-payload, navigation, use-calculator
+│   │       ├── calculator/          # contracts, latex-parser, explicit-operator, integral-editor, vector-display, build-payload, navigation, use-calculator
 │   │       ├── search/              # Catálogo local de conceitos e funcionalidades
 │   │       ├── usage.ts              # Cota diária (AiUsage)
 │   │       ├── schemas.ts            # Schemas de módulos futuros
@@ -252,7 +252,26 @@ Planejamento de produção; não houve validação de deploy nesta subfase.
 
 ## 12. Variáveis de Ambiente
 
-Para a calculadora local, apenas `MATH_ENGINE_URL` e `MATH_ENGINE_API_KEY` são necessárias no servidor Next.js; a mesma chave deve estar no ambiente do Python. Banco, OAuth e IA são configurações reservadas aos módulos futuros. Nunca prefixar a chave com `NEXT_PUBLIC_` nem enviar a chave ao navegador.
+Para a calculadora local, apenas `MATH_ENGINE_URL` e `MATH_ENGINE_API_KEY` são necessárias no servidor Next.js; a mesma chave deve estar no ambiente do Python. Banco, OAuth e IA são configurações reservadas aos módulos futuros. A chave é um segredo compartilhado entre os dois serviços, definido pelo desenvolvedor — não é uma chave Gemini nem exige cadastro em serviço externo.
+
+**Configuração mínima local:**
+
+No arquivo `web/.env.local` (crie se necessário e preserve as demais variáveis):
+
+```env
+MATH_ENGINE_URL=http://127.0.0.1:8000
+MATH_ENGINE_API_KEY=chave-local-de-desenvolvimento
+```
+
+No terminal PowerShell em que o FastAPI será iniciado:
+
+```powershell
+$env:MATH_ENGINE_API_KEY = "chave-local-de-desenvolvimento"
+```
+
+No Linux/macOS, use `export MATH_ENGINE_API_KEY='chave-local-de-desenvolvimento'`. Inicie o Uvicorn nesse mesmo terminal. A variável de processo precisa ser definida novamente ao abrir outro terminal; reinicie o Next.js após alterar `web/.env.local`. Não se pressupõe que o FastAPI carregue automaticamente um arquivo `.env`. A chave de exemplo é exclusivamente local; em produção, configure uma chave aleatória forte nos ambientes do Render e da Vercel. Nunca prefixe a chave com `NEXT_PUBLIC_`, envie-a ao navegador ou versione arquivos de segredos. Apenas os templates `.env.example` devem entrar no Git. Consulte o [README](./README.md) para os comandos completos de execução.
+
+**Configuração ampliada (inclui módulos futuros):**
 
 **`web/.env.local`**
 ```env
@@ -288,7 +307,7 @@ MAX_RESULT_BYTES=262144
 1. **Fase 0 — Fundação (concluída):** repositório, Neon + Prisma 7 (`prisma.config.ts` + `@prisma/adapter-neon@7`), Auth.js, configuração e infraestrutura inicial dos serviços.
 2. **Fase 1 — Interface (concluída):** identidade visual, responsividade, navegação, componentes matemáticos e interfaces demonstrativas do MVP. Previews não representam funcionalidades conectadas ou implementadas no backend.
 3. **Fase 2 — Motor matemático independente (concluída):** FastAPI + SymPy, schemas, parser AST seguro, solvers, isolamento com timeout, classificação de resultados, verificação conservadora de domínios e testes. Não inclui integração da calculadora web.
-4. **Fase 3 — Calculadora integrada (em validação):** parser LaTeX, contratos, comunicação e cinco categorias implementados nas subfases 3.1–3.4; documentação e busca revisadas na 3.5; validação real e build na 3.6. Histórico, permalink e passos continuam como pendências explícitas do escopo original, sem antecipar sua conclusão.
+4. **Fase 3 — Calculadora integrada (escopo funcional básico concluído):** parser LaTeX, contratos, comunicação, cinco categorias, interface, busca e documentação implementados; testes manuais e regressões de cálculo aprovados. O build final de produção e o registro Git ainda devem ser confirmados no ambiente local. Histórico, permalink de cálculo, exportação LaTeX/SymPy, derivação implícita e passos verificáveis permanecem pendências registradas, sem antecipar sua conclusão.
 5. **Fase 4 — Visual:** Estúdio de gráficos 2D/3D, permalinks e os três laboratórios, com avaliação client-side onde previsto.
 6. **Fase 5 — IA verificada:** Tutor Gemini com *tool calling* para o motor, selos ✅/💬 e cota diária.
 7. **Fase 6 — Corretor + Caderno de Erros:** `step_checker`, dicas, persistência e revisão SM-2.
@@ -355,7 +374,9 @@ A mesma experiência é usada no Hero e na área interna. A pesquisa global abre
 | :--- | :--- |
 | `web/src/components/calculator/CalculatorPreview.tsx` | Parâmetros por operação, MathLive, seletores, responsividade, estado visual e renderização KaTeX |
 | `web/src/lib/calculator/latex-parser.ts` | Tokenização e precedência; converte subconjunto de LaTeX para ASCII sem simplificar expressões |
-| `web/src/lib/calculator/explicit-operator.ts` | Reconhece notação explícita de derivadas, limites e integrais simples |
+| `web/src/lib/calculator/explicit-operator.ts` | Reconhece notação explícita de derivadas, limites e integrais simples, duplas e triplas iteradas |
+| `web/src/lib/calculator/integral-editor.ts` | Sincroniza modalidade, limites e variáveis; inicia um rascunho vazio e promove os atalhos simples → dupla → tripla |
+| `web/src/lib/calculator/vector-display.ts` | Produz as formas de vetor linha e coluna a partir do LaTeX do motor, preservando a Hessiana |
 | `web/src/lib/calculator/build-payload.ts` | Monta parâmetros por operação, rejeita combinações inválidas |
 | `web/src/lib/calculator/contracts.ts` | Schemas Zod estritos de entrada e resposta |
 | `web/src/lib/calculator/use-calculator.ts` | Loading, erro, resultado e cancelamento; invalida resultado ao editar |
@@ -367,7 +388,11 @@ A mesma experiência é usada no Hero e na área interna. A pesquisa global abre
 
 O frontend suporta frações, potências, multiplicação implícita e explícita, agrupamentos, sinais, raiz quadrada, valor absoluto, funções trigonométricas/inversas/hiperbólicas, logaritmos e algumas constantes (pi, e, infinito), decimais e tuplas planas de 2–3 componentes. A vírgula decimal é aceita no nível superior; dentro de parênteses ela separa componentes. A gramática ASCII do motor e o subconjunto LaTeX do frontend são contratos distintos: não se assume suporte integral a todos os comandos do MathLive.
 
-Notação explícita aceita derivadas comuns/parciais com diferencial e função entre parênteses, limites com subscrito incluindo lado e integrais simples com diferencial e eventualmente extremos. Ao editar parâmetros após uma notação reconhecida, a interface mantém a função e substitui o operador explícito pelo modo estruturado. Integrais múltiplas e operações de campo vetorial são estruturadas por campos; não há conversor de notação explícita dupla/tripla, contorno, somatório genérico ou operadores vetoriais arbitrários. Raízes de índice diferente de 2, matrizes de entrada e equações implícitas não são suportadas por esse parser.
+Notação explícita aceita derivadas comuns/parciais com diferencial e função entre parênteses, limites com subscrito incluindo lado e integrais simples ou múltiplas iteradas com diferenciais correspondentes. Integrais duplas e triplas reconhecem os limites em ordem interna → externa, sincronizam dimensão e variáveis e rejeitam diferenciais ausentes ou repetidos. A região de uma notação compacta não é convertida automaticamente em limites de integração; os intervalos devem ser informados separadamente. Ao editar parâmetros após uma notação reconhecida, a interface mantém a função e substitui o operador explícito pelo modo estruturado.
+
+Os atalhos de integral começam com um novo rascunho vazio; cliques consecutivos promovem definida → dupla → tripla, acrescentando variáveis distintas e preservando apenas os valores já preenchidos nesse rascunho. Após calcular, limpar ou trocar a operação, o próximo atalho inicia um novo ciclo. Frações e potências incompletas, placeholders e campos vazios têm mensagens de validação; divisão por zero literal (inclusive fração sem chaves serializada pelo MathLive) é distinguida de denominador ausente.
+
+Operações de campo vetorial continuam estruturadas por campos. Integrais de contorno, somatório genérico, operadores vetoriais arbitrários, raízes de índice diferente de 2, matrizes de entrada e equações implícitas não são suportados por esse parser.
 
 ### 18.3 Operações e estados
 
@@ -388,7 +413,7 @@ Estados do motor:
 - `unknown`: resultado matemático inconclusivo.
 - `error`: erro representado no contrato de cálculo.
 
-A UI apresenta `result_latex`, aproximações fornecidas para escalares reais finitos, avisos e metadados selecionados. `sympy_expr`, `result_type`, `shape` e `steps` integram o contrato, mas não implicam exportação, cópia ou passos de resolução disponíveis na interface.
+A UI apresenta `result_latex`, aproximações fornecidas para escalares reais finitos, avisos e metadados selecionados. Gradiente e rotacional exibem vetor linha e vetor coluna quando o formato retornado permite a conversão segura, sem refazer o cálculo; a Hessiana mantém a forma matricial. `sympy_expr`, `result_type`, `shape` e `steps` integram o contrato, mas não implicam exportação, cópia ou passos de resolução disponíveis na interface.
 
 ### 18.4 Fronteira HTTP
 
@@ -399,8 +424,8 @@ A UI apresenta `result_latex`, aproximações fornecidas para escalares reais fi
 - Não há retry automático de POST. Operação inexistente → 404; JSON inválido → 400; mídia incompatível → 415; corpo muito grande → 413; parâmetros inválidos → 422; capacidade local → 429; indisponibilidade/configuração → 503; timeout → 504; erros de contrato/upstream → 502; falhas internas → 500. Cancelamento do fetch pode produzir 499.
 - URL e chave do motor vêm apenas do ambiente do servidor. Cotas, autenticação de usuário e persistência não entram neste fluxo.
 
-### 18.5 Critérios pendentes
+### 18.5 Validação e limites da entrega
 
-Os 60 testes unitários, 11 testes HTTP e 15 regressões de busca anteriores passaram no ambiente local de desenvolvimento antes da atualização da busca. A nova suíte de busca precisa ser executada novamente, assim como lint, typecheck, build, testes Python e matriz real de operações no navegador. Confirmar também navegação para presets, erros, cancelamento e temas/responsividade.
+A calculadora conectada foi validada manualmente pelo desenvolvedor nas cinco categorias, nos atalhos de pesquisa, na interface e nos casos de erro. O motor independente passou anteriormente por 48 testes Python; não foi alterado nos ajustes finais da Fase 3. Após as correções finais, 75 testes de lógica (parser, payloads, atalhos de integral e formas de vetor) passaram no ambiente de revisão sem as dependências completas do Next.js. Isso não substitui a suíte completa, os testes de contrato/API, o lint, o typecheck ou o build de produção no repositório local. O resultado do build final ainda precisa ser registrado.
 
-O escopo original da Fase 3 ainda inclui permalink completo, histórico, cópia LaTeX/SymPy e passos verificáveis; não foram identificados no frontend recebido. A derivação implícita de equações também não está integrada. A validação da calculadora básica não encerra automaticamente essas pendências; a decisão de entrega deve ficar registrada no roadmap.
+O encerramento funcional da Fase 3 é limitado à calculadora básica integrada. Permalink completo, histórico, exportação LaTeX/SymPy, passos verificáveis e derivação implícita permanecem expressamente registrados no [ROADMAP.md](./ROADMAP.md). Não há fallback numérico, geração de passos ou integração do Corretor neste estágio.
