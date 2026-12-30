@@ -37,14 +37,14 @@ interface MathInputProps {
   className?: string;
   variant?: "full" | "compact";
   suffix?: ReactNode;
+  /** Retorna uma notação completa quando o atalho deve transformar o campo inteiro. */
+  transformShortcut?: (id: string, current: string) => string | null;
 }
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 function contextIds(operation?: MathContextOperation) {
   if (!operation) return [];
-  // O adaptador reconhece integrais simples explícitas; os operadores
-  // múltiplos e vetoriais continuam nos parâmetros estruturados.
   return operation === "integrate"
     ? ["int", "defint", "ln", "exp"]
     : CONTEXT_SHORTCUT_IDS[operation];
@@ -82,7 +82,7 @@ function ShortcutButton({
   compact = false,
 }: {
   shortcut: MathShortcut;
-  onInsert: (latex: string) => void;
+  onInsert: (shortcut: MathShortcut) => void;
   compact?: boolean;
 }) {
   const Icon = shortcut.icon;
@@ -92,7 +92,7 @@ function ShortcutButton({
     return (
       <button
         type="button"
-        onClick={() => onInsert(shortcut.latex)}
+        onClick={() => onInsert(shortcut)}
         title={shortcut.label}
         aria-label={`Inserir ${shortcut.label}`}
         className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-surface-subtle/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-accent-soft/45 hover:bg-accent-tint focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.98]"
@@ -112,7 +112,7 @@ function ShortcutButton({
       <TooltipTrigger asChild>
         <button
           type="button"
-          onClick={() => onInsert(shortcut.latex)}
+          onClick={() => onInsert(shortcut)}
           aria-label={`Inserir ${shortcut.label}`}
           className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface-subtle text-foreground transition-colors hover:border-accent-soft/45 hover:bg-accent-tint hover:text-accent-soft focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
         >
@@ -128,11 +128,13 @@ function ShortcutButton({
 function SymbolCatalogContent({
   onSelect,
   contextOperation,
+  multipleIntegrals,
 }: {
-  onSelect: (latex: string) => void;
+  onSelect: (shortcut: MathShortcut) => void;
   contextOperation?: MathContextOperation;
+  multipleIntegrals: boolean;
 }) {
-  const allowed = new Set(["frac", "pow", "sqrt", "abs", "parens", "pi", "euler", "inf", "sin", "cos", "tan", "log", "ln", "exp", ...contextIds(contextOperation)]);
+  const allowed = new Set(["frac", "pow", "sqrt", "abs", "parens", "pi", "euler", "inf", "sin", "cos", "tan", "log", "ln", "exp", ...contextIds(contextOperation), ...(multipleIntegrals ? ["iint", "iiint"] : [])]);
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-1 pb-5 sm:px-6">
       {SHORTCUT_CATEGORIES.map((category) => {
@@ -174,6 +176,7 @@ export function MathInput({
   className,
   variant = "full",
   suffix,
+  transformShortcut,
 }: MathInputProps) {
   const mfRef = useRef<MathfieldElement | null>(null);
   const [ready, setReady] = useState(false);
@@ -235,22 +238,24 @@ export function MathInput({
     };
   }, [onChange, ready]);
 
-  const insertSnippet = (latex: string) => {
+  const insertSnippet = (shortcut: MathShortcut) => {
     const mf = mfRef.current;
     if (!mf || !ready) return;
+    const transformed = transformShortcut?.(shortcut.id, mf.value) ?? null;
+    if (transformed === mf.value) { mf.focus(); return; }
     mf.focus();
-    mf.insert(latex, {
-      insertionMode: "replaceSelection",
+    mf.insert(transformed ?? shortcut.latex, {
+      insertionMode: transformed === null ? "replaceSelection" : "replaceAll",
       selectionMode: "placeholder",
       focus: true,
     });
     onChange(mf.value);
   };
 
-  const handlePaletteInsert = (latex: string) => {
+  const handlePaletteInsert = (shortcut: MathShortcut) => {
     setPaletteOpen(false);
     // Aguarda fechamento do painel para devolver o foco ao MathLive sem perder o cursor.
-    requestAnimationFrame(() => insertSnippet(latex));
+    requestAnimationFrame(() => insertSnippet(shortcut));
   };
 
   const toggleKeyboard = () => {
@@ -344,7 +349,7 @@ export function MathInput({
                   <SheetTitle>Símbolos e operadores de Cálculo</SheetTitle>
                   <SheetDescription>Selecione um símbolo para inseri-lo na posição do cursor.</SheetDescription>
                 </SheetHeader>
-                <SymbolCatalogContent onSelect={handlePaletteInsert} contextOperation={contextOperation} />
+                <SymbolCatalogContent onSelect={handlePaletteInsert} contextOperation={contextOperation} multipleIntegrals={contextOperation === "integrate" && !!transformShortcut} />
               </SheetContent>
             </Sheet>
           </div>

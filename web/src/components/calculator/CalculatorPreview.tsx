@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Minus, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import type { CalcParams } from "@/lib/calculator/build-payload";
 import { extractExplicitOperator } from "@/lib/calculator/explicit-operator";
 import { InfinityIcon } from "@/components/icons/math";
 import { getCalculatorPreset } from "@/lib/calculator/navigation";
+import { integralModeParams, isIntegralShortcut, makeIntegralShortcut, resetIntegralDraft, syncIntegralParams } from "@/lib/calculator/integral-editor";
+import { vectorPresentations } from "@/lib/calculator/vector-display";
 
 const labels: Record<CalcOperation, string> = {
   diff: "Derivada",
@@ -288,10 +290,15 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
   });
   const [seriesKind, setSeriesKind] = useState<"taylor" | "maclaurin">(preset?.seriesKind ?? "maclaurin");
   const calc = useCalculator();
+  // O ciclo de símbolos pertence ao rascunho, não ao último cálculo.
+  const integralShortcutActive = useRef(false);
   const p = params[op];
   const dim = p.dimension;
   const vars = p.variables.slice(0, dim);
   const fieldOperation = op === "vector" && (p.vectorOperation === "divergence" || p.vectorOperation === "curl");
+  const vectorForms = op === "vector" && (p.vectorOperation === "gradient" || p.vectorOperation === "curl") && calc.result?.result_type === "vector" && calc.result.result_latex
+    ? vectorPresentations(calc.result.result_latex, calc.result.shape)
+    : null;
   let hasExplicitOperator = false;
   try {
     hasExplicitOperator = extractExplicitOperator(p.expression)?.operation === op;
@@ -302,18 +309,22 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
   function updateMany(values: Partial<CalcParams>) {
     setParams((previous) => {
       const old = previous[op];
+      let synced = old;
       let expression = old.expression;
       // Alterar parâmetros estruturados deve alterar o cálculo, não ser
       // ignorado pela precedência de um operador explícito no campo.
       try {
         const explicit = extractExplicitOperator(old.expression);
-        if (explicit?.operation === op) expression = explicit.expression;
+        if (explicit?.operation === op) {
+          expression = explicit.expression;
+          if (op === "integrate") synced = syncIntegralParams(old, explicit);
+        }
       } catch {
         // Preserva a entrada incompleta para o usuário terminar de digitá-la.
       }
       return {
         ...previous,
-        [op]: { ...old, expression, ...values },
+        [op]: { ...synced, expression, ...values },
       };
     });
     calc.invalidate();
@@ -324,9 +335,10 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
   }
 
   function changeExpression(value: string) {
+    if (op === "integrate" && !value.trim()) integralShortcutActive.current = false;
     setParams((previous) => {
       const old = previous[op];
-      const next = { ...old, expression: value };
+      let next = { ...old, expression: value };
       try {
         const explicit = extractExplicitOperator(value);
         if (explicit?.operation === op) {
@@ -335,9 +347,7 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
           if (explicit.point !== undefined) next.point = displayPoint(explicit.point);
           if (explicit.direction !== undefined) next.direction = explicit.direction;
           if (explicit.operation === "integrate") {
-            next.mode = explicit.lower !== undefined || explicit.upper !== undefined ? "definite" : "indefinite";
-            if (explicit.lower !== undefined) next.lower = replaceAt(old.lower, 0, explicit.lower);
-            if (explicit.upper !== undefined) next.upper = replaceAt(old.upper, 0, explicit.upper);
+            next = syncIntegralParams(next, explicit);
           }
         }
       } catch {
@@ -348,7 +358,32 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
     calc.invalidate();
   }
 
+  function transformIntegralShortcut(id: string, current: string) {
+    if (!isIntegralShortcut(id)) return null;
+    const continuing = integralShortcutActive.current && !!current.trim();
+    const next = makeIntegralShortcut(id, current, p, continuing);
+    integralShortcutActive.current = true;
+    // Sincroniza imediatamente a modalidade, mesmo antes de o MathLive
+    // serializar os placeholders do novo template.
+    try {
+      const explicit = extractExplicitOperator(next);
+      if (explicit?.operation === "integrate") {
+        setParams(previous => ({
+          ...previous,
+          integrate: syncIntegralParams(
+            continuing ? previous.integrate : resetIntegralDraft(previous.integrate),
+            explicit,
+          ),
+        }));
+      }
+    } catch {
+      // O usuário ainda pode completar uma notação em edição.
+    }
+    return next;
+  }
+
   function submit() {
+    if (op === "integrate") integralShortcutActive.current = false;
     const payload = op === "series" && seriesKind === "maclaurin" ? { ...p, point: "0" } : p;
     void calc.calculate(op, payload);
   }
@@ -361,6 +396,7 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
         description="Calcule limites, derivadas, integrais, séries e operações vetoriais com o motor SymPy."
       />
       <Tabs value={op} onValueChange={(value) => {
+        integralShortcutActive.current = false;
         setOp(value as CalcOperation);
         calc.invalidate();
       }}>
@@ -384,6 +420,7 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
                     value={p.expression}
                     onChange={changeExpression}
                     contextOperation={op}
+                    transformShortcut={op === "integrate" ? transformIntegralShortcut : undefined}
                     variant="full"
                   />
                 )}
@@ -455,8 +492,7 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
                         { value: "triple", label: "Tripla" },
                       ]}
                       onChange={(v) => {
-                        if (v === "double" || v === "triple") updateMany({ mode: "multiple", dimension: v === "double" ? 2 : 3 });
-                        else update("mode", v as CalcParams["mode"]);
+                        updateMany(integralModeParams(p, v as "indefinite" | "definite" | "double" | "triple"));
                       }}
                     />
                     {p.mode === "indefinite" ? (
@@ -568,9 +604,26 @@ function CalculatorWorkspace({ preset }: { preset: ReturnType<typeof getCalculat
                 {calc.loading && <p className="text-sm text-muted-foreground">Calculando com o motor simbólico…</p>}
                 {!calc.loading && !calc.result && <p className="text-sm text-muted-foreground">O resultado aparecerá após o cálculo.</p>}
                 {calc.result?.result_latex && (
-                  <div className="delhess-calc-result">
-                    <MathRender latex={calc.result.result_latex} displayMode className="text-lg" />
-                  </div>
+                  vectorForms ? (
+                    <div className="space-y-3">
+                      <div>
+                        <Label>Vetor em linha</Label>
+                        <div className="delhess-calc-result mt-2">
+                          <MathRender latex={vectorForms.row} displayMode className="text-lg" />
+                        </div>
+                      </div>
+                      <div>
+                        <Label>Vetor coluna</Label>
+                        <div className="delhess-calc-result mt-2">
+                          <MathRender latex={vectorForms.column} displayMode className="text-lg" />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="delhess-calc-result">
+                      <MathRender latex={calc.result.result_latex} displayMode className="text-lg" />
+                    </div>
+                  )
                 )}
                 {calc.result?.approx_value != null && <p className="text-sm">Aproximação: <code>{calc.result.approx_value}</code></p>}
                 {calc.result?.meta?.limit_kind === "infinite" && <p className="text-sm text-muted-foreground">O motor identificou limite infinito.</p>}
