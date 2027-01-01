@@ -11,8 +11,9 @@
     "test:search": "node scripts/search-regression.cjs",
     "test:unit": "node --test scripts/calculator-tests.cjs",
     "test:math-eval": "node --test scripts/math-eval-tests.cjs",
+    "test:visual-2d": "node --test scripts/visual-2d-tests.cjs",
     "test:api": "node --test scripts/api-tests.cjs",
-    "test": "npm run test:unit && npm run test:math-eval && npm run test:api && npm run test:search",
+    "test": "npm run test:unit && npm run test:math-eval && npm run test:visual-2d && npm run test:api && npm run test:search",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate"
   },
