@@ -8,6 +8,7 @@ export {
   encodeSceneToParam,
   graphModeSchema,
   graphSceneSchema,
+  lineStyleSchema,
   sceneLayerSchema,
   sliderSchema,
   viewport2DSchema,
@@ -15,6 +16,7 @@ export {
   type DecodeSceneResult,
   type GraphMode,
   type GraphScene,
+  type LineStyle,
   type SceneLayer,
 } from "./scene-schema";
 export {

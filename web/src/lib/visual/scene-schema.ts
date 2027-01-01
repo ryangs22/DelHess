@@ -79,12 +79,18 @@ export const viewport3DSchema = z
     }
   });
 
+export const lineStyleSchema = z.enum(["solid", "dashed", "dotted"]);
+export type LineStyle = z.infer<typeof lineStyleSchema>;
+
 const cartesian2DLayerSchema = z
   .object({
     id: layerIdSchema,
     kind: z.literal("cartesian2d"),
+    label: z.string().trim().min(1).max(16).optional(),
     latex: exprString,
     color: colorString,
+    lineWidth: z.number().min(1).max(6).optional(),
+    lineStyle: lineStyleSchema.optional(),
     visible: z.boolean().default(true),
   })
   .strict();

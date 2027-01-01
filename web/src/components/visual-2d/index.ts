@@ -5,6 +5,23 @@ export {
 } from "./normalize-cartesian";
 export { sampleCartesianCurve, type CurveSegments } from "./sampling";
 export {
+  STUDIO_COLOR_PALETTE,
+  compileCartesianLayer,
+  createCartesianLayer,
+  duplicateCartesianLayer,
+  findNearestCurvePoint,
+  formatInspectorValue,
+  nextFunctionLabel,
+  nextLayerColor,
+  slidersToScope,
+  syncDynamicSliders,
+  type CartesianLayer,
+  type CompiledLayerState,
+  type CurveInspectTarget,
+  type DynamicSlider,
+  type InspectedCurvePoint,
+} from "./studio-state";
+export {
   MAX_VIEWPORT_SPAN,
   MIN_VIEWPORT_SPAN,
   computeNiceStep,

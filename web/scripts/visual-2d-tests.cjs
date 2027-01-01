@@ -38,6 +38,16 @@ const visualIndexMock = {
 
 const viewportMath = loadTsModule('src/components/visual-2d/viewport-math.ts');
 const normalizeCartesian = loadTsModule('src/components/visual-2d/normalize-cartesian.ts');
+const visualIndexForStudio = {
+  MAX_SCENE_LAYERS: 8,
+  MAX_SCENE_SLIDERS: 6,
+  shouldBreakSegment2D: discontinuityModule.shouldBreakSegment2D,
+};
+const studioState = loadTsModule('src/components/visual-2d/studio-state.ts', {
+  '@/lib/math-eval': compilerModule,
+  '@/lib/visual': visualIndexForStudio,
+  './normalize-cartesian': normalizeCartesian,
+});
 const samplingModule = loadTsModule('src/components/visual-2d/sampling.ts', {
   '@/lib/visual': visualIndexMock,
   './viewport-math': viewportMath,
@@ -126,4 +136,78 @@ test('normalizes explicit Cartesian assignments and rejects implicit equations c
     const res = normalizeCartesian.normalizeCartesianInput(invalid);
     assert.equal(res.ok, false, `Expected ${invalid} to be rejected`);
   }
+});
+
+test('manages up to 8 layers with unique names, colors, duplication, and isolated errors', () => {
+  const layers = [];
+  for (let i = 0; i < 8; i++) {
+    const created = studioState.createCartesianLayer(layers, { latex: `x + ${i}` });
+    assert.ok(created, `Should create layer ${i + 1}`);
+    layers.push(created);
+  }
+  assert.equal(layers[0].label, 'f(x)');
+  assert.equal(layers[1].label, 'g(x)');
+  assert.equal(layers[2].label, 'h(x)');
+  assert.equal(new Set(layers.map((l) => l.color)).size, 8);
+
+  // Respects MAX_SCENE_LAYERS = 8
+  assert.equal(studioState.createCartesianLayer(layers, { latex: 'x' }), null);
+  assert.equal(studioState.duplicateCartesianLayer(layers, layers[0].id), null);
+
+  // Isolated error on one invalid layer does not break valid layers
+  const mixed = [
+    { ...layers[0], latex: 'x^2' },
+    { ...layers[1], latex: 'x^2 + y^2 = 1' },
+    { ...layers[2], latex: 'y = \\sin(x)' },
+  ];
+  const compiled = mixed.map((l) => studioState.compileCartesianLayer(l));
+  assert.equal(compiled[0].ok, true);
+  assert.equal(compiled[1].ok, false);
+  assert.equal(compiled[2].ok, true);
+});
+
+test('syncs shared dynamic parameters up to 6 sliders and excludes x, y, constants, and functions', () => {
+  const l1 = studioState.createCartesianLayer([], { latex: 'a\\sin(b x) + \\pi' });
+  const l2 = studioState.createCartesianLayer([l1], { latex: 'a x^2 + c x + k' });
+  const compiled = [studioState.compileCartesianLayer(l1), studioState.compileCartesianLayer(l2)];
+
+  const { sliders, overflowNames } = studioState.syncDynamicSliders(compiled, [
+    { name: 'a', value: 2.5, min: -10, max: 10, step: 0.5 },
+  ]);
+  assert.deepEqual(
+    [...sliders.map((s) => s.name)],
+    ['a', 'b', 'c', 'k'],
+  );
+  // Preserves existing slider configuration for 'a'
+  assert.equal(sliders[0].value, 2.5);
+  assert.equal(sliders[0].max, 10);
+  assert.equal(overflowNames.length, 0);
+
+  // Overflow beyond 6 sliders
+  const manyParams = studioState.createCartesianLayer([], { latex: 'a+b+c+d+k+m+n+p' });
+  const overflowed = studioState.syncDynamicSliders(
+    [studioState.compileCartesianLayer(manyParams)],
+    [],
+  );
+  assert.equal(overflowed.sliders.length, 6);
+  assert.deepEqual([...overflowed.overflowNames], ['n', 'p']);
+});
+
+test('inspects nearest valid curve point and ignores out-of-domain or distant curves', () => {
+  const f = compilerModule.compileLatexScalar('a x^2');
+  const g = compilerModule.compileLatexScalar('\\sqrt{x}');
+  const curves = [
+    { id: 'f', label: 'f(x)', color: '#b64d78', evaluator: f.evaluate },
+    { id: 'g', label: 'g(x)', color: '#047857', evaluator: g.evaluate },
+  ];
+
+  // Near g(4) = 2 while f(4) = 16 (a=1)
+  const hit = studioState.findNearestCurvePoint(curves, 4, 2.05, 50, { a: 1 }, 28);
+  assert.ok(hit);
+  assert.equal(hit.curveId, 'g');
+  assert.equal(hit.y, 2);
+
+  // At x = -4, sqrt(x) is NaN so only f(-4) = 16 is finite; cursor at y = 0 is too far
+  const miss = studioState.findNearestCurvePoint(curves, -4, 0, 50, { a: 1 }, 28);
+  assert.equal(miss, null);
 });

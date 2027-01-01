@@ -109,7 +109,7 @@ export function MathViewportShell({
                         <SheetHeader>
                           <SheetTitle>Parâmetros · {title}</SheetTitle>
                         </SheetHeader>
-                        <div className="max-h-[65dvh] overflow-y-auto px-5 pb-5">
+                        <div className="delhess-no-scrollbar max-h-[65dvh] overflow-x-hidden overflow-y-auto px-5 pb-5">
                           {controls}
                         </div>
                       </SheetContent>
@@ -161,7 +161,7 @@ export function MathViewportShell({
         {controls && panelOpen && (
           <aside
             aria-label={`Parâmetros de ${title}`}
-            className="hidden min-h-0 min-w-0 overflow-y-auto rounded-2xl border border-border bg-surface p-4 xl:block"
+            className="delhess-no-scrollbar hidden min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-4 xl:block"
           >
             {controls}
           </aside>

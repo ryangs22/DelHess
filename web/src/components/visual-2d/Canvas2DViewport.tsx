@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Crosshair, HelpCircle, Minus, Plus, RotateCcw } from "lucide-react";
 import type { EvalScope, ScalarEvaluator } from "@/lib/math-eval";
 import {
   getQualityBudget,
   recommendVisualQuality,
+  type LineStyle,
   type VisualQualityPreset,
 } from "@/lib/visual";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,11 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { sampleCartesianCurve } from "./sampling";
+import {
+  findNearestCurvePoint,
+  formatInspectorValue,
+  type InspectedCurvePoint,
+} from "./studio-state";
 import {
   computeNiceStep,
   formatTickLabel,
@@ -33,6 +39,7 @@ export interface CartesianCurve2D {
   evaluator: ScalarEvaluator;
   color?: string;
   lineWidth?: number;
+  lineStyle?: LineStyle;
   label?: string;
 }
 
@@ -60,6 +67,13 @@ interface ThemeColors {
   axis: string;
   label: string;
   defaultCurve: string;
+  guide: string;
+}
+
+interface InspectState {
+  worldX: number;
+  worldY: number;
+  snapped: InspectedCurvePoint | null;
 }
 
 function readThemeColors(el: HTMLElement): ThemeColors {
@@ -78,6 +92,7 @@ function readThemeColors(el: HTMLElement): ThemeColors {
     axis: isDark ? "rgba(245, 243, 244, 0.48)" : "rgba(23, 22, 28, 0.48)",
     label: getVar("--muted-foreground", isDark ? "#aba7b2" : "#595462"),
     defaultCurve: getVar("--primary", isDark ? "#b64d78" : "#9e3c66"),
+    guide: isDark ? "rgba(245, 243, 244, 0.28)" : "rgba(23, 22, 28, 0.25)",
   };
 }
 
@@ -106,6 +121,12 @@ function getServerQualitySnapshot(): VisualQualityPreset {
   return "medium";
 }
 
+function getLineDashPattern(style: LineStyle | undefined, width: number): number[] {
+  if (style === "dashed") return [width * 3.5, width * 2.5];
+  if (style === "dotted") return [width, width * 2];
+  return [];
+}
+
 export function Canvas2DViewport({
   curves,
   scope = {},
@@ -126,6 +147,8 @@ export function Canvas2DViewport({
   const [rawBounds, setRawBounds] = useState<ViewportBounds>(initialBounds);
   const [themeTick, setThemeTick] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [inspect, setInspect] = useState<InspectState | null>(null);
+
   const autoQuality = useSyncExternalStore(
     subscribeQualityHints,
     getClientQualitySnapshot,
@@ -133,11 +156,22 @@ export function Canvas2DViewport({
   );
 
   const activePointers = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
+  const pointerMoved = useRef(false);
   const lastPinchDist = useRef<number | null>(null);
 
   const effectiveQuality = quality ?? autoQuality;
   const budget = getQualityBudget(effectiveQuality);
   const bounds = normalizeAspectBounds(rawBounds, size.width, size.height);
+
+  // Cache de amostragem para evitar recomputar curvas ao mover o cursor no inspetor
+  const sampledCurves = useMemo(() => {
+    if (size.width <= 0 || size.height <= 0) return [];
+    return curves.map((curve) => ({
+      curve,
+      segments: sampleCartesianCurve(curve.evaluator, bounds, budget.curveSamples1D, scope),
+    }));
+  }, [bounds, budget.curveSamples1D, curves, scope, size.height, size.width]);
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -195,7 +229,6 @@ export function Canvas2DViewport({
     ctx.fillRect(0, 0, width, height);
 
     const xSpan = bounds.xMax - bounds.xMin;
-    const ySpan = bounds.yMax - bounds.yMin;
     const targetTicks = Math.max(4, Math.min(12, Math.floor(width / 90)));
     const majorStep = computeNiceStep(xSpan, targetTicks);
     const minorStep = majorStep / 5;
@@ -287,19 +320,15 @@ export function Canvas2DViewport({
     }
 
     // Curvas cartesianas
-    for (const curve of curves) {
-      const segments = sampleCartesianCurve(
-        curve.evaluator,
-        bounds,
-        budget.curveSamples1D,
-        scope,
-      );
+    for (const { curve, segments } of sampledCurves) {
       if (segments.length === 0) continue;
 
+      const lineWidth = curve.lineWidth ?? 2.25;
       ctx.strokeStyle = curve.color ?? colors.defaultCurve;
-      ctx.lineWidth = curve.lineWidth ?? 2.25;
+      ctx.lineWidth = lineWidth;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
+      ctx.setLineDash(getLineDashPattern(curve.lineStyle, lineWidth));
       ctx.beginPath();
 
       for (const seg of segments) {
@@ -313,11 +342,35 @@ export function Canvas2DViewport({
       }
       ctx.stroke();
     }
+    ctx.setLineDash([]);
 
-    // Evita warning de variável não utilizada quando ySpan é verificado apenas para consistência
-    void ySpan;
+    // Inspetor de coordenadas (mira e ponto destacado)
+    if (inspect?.snapped) {
+      const pt = worldToScreen(inspect.snapped.x, inspect.snapped.y, bounds, width, height);
+      if (pt.sx >= -10 && pt.sx <= width + 10 && pt.sy >= -10 && pt.sy <= height + 10) {
+        ctx.strokeStyle = colors.guide;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pt.sx, 0);
+        ctx.lineTo(pt.sx, height);
+        ctx.moveTo(0, pt.sy);
+        ctx.lineTo(width, pt.sy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = inspect.snapped.color;
+        ctx.strokeStyle = colors.background;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
-  }, [bounds, budget.curveSamples1D, budget.maxDpr, curves, scope, size]);
+  }, [bounds, budget.maxDpr, inspect, sampledCurves, size]);
 
   // Agenda renderização única por alteração de estado (zero loop ocioso)
   useEffect(() => {
@@ -355,9 +408,30 @@ export function Canvas2DViewport({
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [bounds, size.height, size.width]);
 
+  const updateInspectorAtClientPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas || size.width <= 0 || size.height <= 0) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      if (sx < 0 || sy < 0 || sx > size.width || sy > size.height) {
+        setInspect(null);
+        return;
+      }
+      const world = screenToWorld(sx, sy, bounds, size.width, size.height);
+      const pxPerUnitY = size.height / (bounds.yMax - bounds.yMin);
+      const snapped = findNearestCurvePoint(curves, world.x, world.y, pxPerUnitY, scope);
+      setInspect({ worldX: world.x, worldY: world.y, snapped });
+    },
+    [bounds, curves, scope, size.height, size.width],
+  );
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pointerDownPos.current = { x: e.clientX, y: e.clientY };
+    pointerMoved.current = false;
     if (activePointers.current.size === 2) {
       const pts = Array.from(activePointers.current.values());
       lastPinchDist.current = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
@@ -365,9 +439,23 @@ export function Canvas2DViewport({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!activePointers.current.has(e.pointerId)) return;
+    if (!activePointers.current.has(e.pointerId)) {
+      if (e.pointerType === "mouse") {
+        updateInspectorAtClientPoint(e.clientX, e.clientY);
+      }
+      return;
+    }
+
     const prevPt = activePointers.current.get(e.pointerId)!;
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointerDownPos.current) {
+      const totalDist = Math.hypot(
+        e.clientX - pointerDownPos.current.x,
+        e.clientY - pointerDownPos.current.y,
+      );
+      if (totalDist > 5) pointerMoved.current = true;
+    }
 
     if (activePointers.current.size === 1) {
       const dx = e.clientX - prevPt.x;
@@ -397,6 +485,13 @@ export function Canvas2DViewport({
   };
 
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (
+      activePointers.current.size === 1 &&
+      !pointerMoved.current &&
+      e.pointerType !== "mouse"
+    ) {
+      updateInspectorAtClientPoint(e.clientX, e.clientY);
+    }
     activePointers.current.delete(e.pointerId);
     if (activePointers.current.size < 2) {
       lastPinchDist.current = null;
@@ -474,9 +569,38 @@ export function Canvas2DViewport({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") setInspect(null);
+        }}
         onKeyDown={handleKeyDown}
         className="block h-full w-full cursor-grab touch-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring active:cursor-grabbing"
       />
+
+      {/* HUD do Inspetor de Coordenadas */}
+      {inspect && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-border bg-surface/92 px-3 py-1 font-mono text-[11px] text-foreground shadow-sm backdrop-blur-sm"
+        >
+          {inspect.snapped ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: inspect.snapped.color }}
+              />
+              <span className="font-semibold">{inspect.snapped.label}</span>
+              <span className="truncate text-muted-foreground">
+                ({formatInspectorValue(inspect.snapped.x)}, {formatInspectorValue(inspect.snapped.y)})
+              </span>
+            </>
+          ) : (
+            <span className="truncate text-muted-foreground">
+              x = {formatInspectorValue(inspect.worldX)} · y = {formatInspectorValue(inspect.worldY)}
+            </span>
+          )}
+        </div>
+      )}
 
       {helpOpen && (
         <div
@@ -484,8 +608,9 @@ export function Canvas2DViewport({
           aria-label="Atalhos de navegação do gráfico"
           className="absolute right-3 bottom-14 z-10 w-64 rounded-2xl border border-border bg-surface/95 p-3 text-xs text-muted-foreground shadow-md backdrop-blur-md"
         >
-          <p className="mb-1.5 font-medium text-foreground">Navegação no plano</p>
+          <p className="mb-1.5 font-medium text-foreground">Navegação e inspeção</p>
           <ul className="space-y-1 leading-relaxed">
+            <li>• Passe o cursor ou toque para inspecionar pontos</li>
             <li>• Arraste ou use as setas para mover</li>
             <li>• Scroll, pinça ou <kbd className="font-mono text-foreground">+</kbd>/<kbd className="font-mono text-foreground">-</kbd> para zoom</li>
             <li>• Tecla <kbd className="font-mono text-foreground">0</kbd> restaura a visualização</li>
