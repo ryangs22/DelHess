@@ -11,7 +11,10 @@ type CalculatorPreset = {
 const presets = {
   derivative: { operation: "diff" },
   partial: { operation: "diff", params: { expression: "x^2y^3", variable: "x", order: "1" } },
-  "partial-second": { operation: "diff", params: { expression: "x^3y^2", variable: "x", order: "2" } },
+  "partial-second": {
+    operation: "diff",
+    params: { expression: "x^3y^2", variable: "x", order: "2" },
+  },
   limit: { operation: "limit" },
   integral: { operation: "integrate" },
   "double-integral": { operation: "integrate", params: { mode: "multiple", dimension: 2 } },

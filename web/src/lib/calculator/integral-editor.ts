@@ -1,5 +1,9 @@
 import type { CalcParams } from "@/lib/calculator/build-payload";
-import { extractExplicitOperator, type ExplicitOperator, type IntegralBound } from "@/lib/calculator/explicit-operator";
+import {
+  extractExplicitOperator,
+  type ExplicitOperator,
+  type IntegralBound,
+} from "@/lib/calculator/explicit-operator";
 
 export type IntegralShortcutId = "int" | "defint" | "iint" | "iiint";
 
@@ -31,7 +35,9 @@ export function syncIntegralParams(params: CalcParams, explicit: ExplicitOperato
     });
     return next;
   }
-  next.mode = explicit.lower !== undefined || explicit.upper !== undefined ? "definite" : "indefinite";
+
+  next.mode =
+    explicit.lower !== undefined || explicit.upper !== undefined ? "definite" : "indefinite";
   next.variables = [explicit.variable, ...params.variables.slice(1)];
   if (next.mode === "definite") {
     next.lower = [displayBound(explicit.lower), ...params.lower.slice(1)];
@@ -41,14 +47,19 @@ export function syncIntegralParams(params: CalcParams, explicit: ExplicitOperato
 }
 
 function freshVariable(preferred: string, used: Set<string>) {
-  const candidate = [preferred, "x", "y", "z", "u", "v", "w"].find(v => /^[a-z]$/.test(v) && !used.has(v));
+  const candidate = [preferred, "x", "y", "z", "u", "v", "w"].find(
+    (v) => /^[a-z]$/.test(v) && !used.has(v)
+  );
   if (!candidate) throw Error("Não foi possível selecionar outra variável de integração.");
   used.add(candidate);
   return candidate;
 }
 
 /** Ao passar de uma variável para várias, não cria duplicatas automaticamente. */
-export function integralModeParams(params: CalcParams, mode: "indefinite" | "definite" | "double" | "triple"): Partial<CalcParams> {
+export function integralModeParams(
+  params: CalcParams,
+  mode: "indefinite" | "definite" | "double" | "triple"
+): Partial<CalcParams> {
   if (mode === "indefinite" || mode === "definite") {
     return { mode, ...(params.mode === "multiple" ? { variable: params.variables[0] } : {}) };
   }
@@ -58,7 +69,11 @@ export function integralModeParams(params: CalcParams, mode: "indefinite" | "def
     // escolhe apenas a nova, sem alterar as anteriores.
     if (params.dimension === 2 && dimension === 3) {
       const used = new Set(params.variables.slice(0, 2));
-      return { mode: "multiple", dimension, variables: [...params.variables.slice(0, 2), freshVariable(params.variables[2] ?? "z", used)] };
+      return {
+        mode: "multiple",
+        dimension,
+        variables: [...params.variables.slice(0, 2), freshVariable(params.variables[2] ?? "z", used)],
+      };
     }
     return { mode: "multiple", dimension };
   }
@@ -72,17 +87,18 @@ export function integralModeParams(params: CalcParams, mode: "indefinite" | "def
 }
 
 /**
- * Um novo ciclo não usa a expressão, os limites ou as variáveis anteriores.
- * Somente uma sequência ativa de atalhos pode promover e conservar um rascunho.
+- Um novo ciclo não usa a expressão, os limites ou as variáveis anteriores.
+- Somente uma sequência ativa de atalhos pode promover e conservar um rascunho.
  */
 export function makeIntegralShortcut(
   id: IntegralShortcutId,
   current: string,
   params: CalcParams,
-  continueDraft = false,
+  continueDraft = false
 ): string {
   let explicit: ExplicitOperator | null = null;
   let incompleteIntegral = false;
+
   if (continueDraft) {
     try {
       explicit = extractExplicitOperator(current);
@@ -94,19 +110,35 @@ export function makeIntegralShortcut(
     if (explicit && explicit.operation !== "integrate") return current;
   }
 
-  const oldBounds: IntegralBound[] = !continueDraft ? [] : explicit?.bounds ?? (explicit ? [{
-    variable: explicit.variable,
-    lower: explicit.lower,
-    upper: explicit.upper,
-  }] : params.mode === "multiple" ? params.variables.slice(0, params.dimension).map((variable, i) => ({
-    variable, lower: params.lower[i], upper: params.upper[i],
-  })) : [{
-    variable: params.variable,
-    ...(params.mode === "definite" ? { lower: params.lower[0], upper: params.upper[0] } : {}),
-  }]);
+  const oldBounds: IntegralBound[] = !continueDraft
+    ? []
+    : explicit?.bounds ??
+      (explicit
+        ? [
+            {
+              variable: explicit.variable,
+              lower: explicit.lower,
+              upper: explicit.upper,
+            },
+          ]
+        : params.mode === "multiple"
+          ? params.variables.slice(0, params.dimension).map((variable, i) => ({
+              variable,
+              lower: params.lower[i],
+              upper: params.upper[i],
+            }))
+          : [
+              {
+                variable: params.variable,
+                ...(params.mode === "definite"
+                  ? { lower: params.lower[0], upper: params.upper[0] }
+                  : {}),
+              },
+            ]);
 
   const oldCount = oldBounds.length;
-  const wasDefined = oldCount > 1 || oldBounds[0]?.lower !== undefined || oldBounds[0]?.upper !== undefined;
+  const wasDefined =
+    oldCount > 1 || oldBounds[0]?.lower !== undefined || oldBounds[0]?.upper !== undefined;
   let count = id === "iint" ? 2 : id === "iiint" ? 3 : 1;
   let defined = id !== "int";
   if ((id === "int" || id === "defint") && oldCount > 0) {
@@ -114,7 +146,7 @@ export function makeIntegralShortcut(
     defined = true;
   }
 
-  const used = new Set(oldBounds.slice(0, count).map(b => b.variable));
+  const used = new Set(oldBounds.slice(0, count).map((b) => b.variable));
   const bounds: IntegralBound[] = Array.from({ length: count }, (_, i) => {
     const previous = oldBounds[i];
     const variable = previous?.variable ?? freshVariable(["x", "y", "z"][i], used);
@@ -122,12 +154,15 @@ export function makeIntegralShortcut(
     return { variable, lower: previous?.lower, upper: previous?.upper };
   });
 
-  const integrand = (continueDraft && !incompleteIntegral ? (explicit?.expression ?? current).trim() : "") || "#?";
+  const integrand =
+    (continueDraft && !incompleteIntegral ? (explicit?.expression ?? current).trim() : "") || "#?";
   const wrap = (value?: string) => displayBound(value) || "#?";
-  const prefix = [...bounds].reverse().map(bound => defined
-    ? `\\int_{${wrap(bound.lower)}}^{${wrap(bound.upper)}}`
-    : "\\int").join("\\,");
-  const differentials = bounds.map(bound => `\\,d${bound.variable}`).join("");
+  const prefix = [...bounds]
+    .reverse()
+    .map((bound) => (defined ? `\\int_{${wrap(bound.lower)}}^{${wrap(bound.upper)}}` : "\\int"))
+    .join("\\,");
+  const differentials = bounds.map((bound) => `\\,d${bound.variable}`).join("");
+
   return `${prefix} ${displayBound(integrand) || "#?"}${differentials}`;
 }
 
