@@ -1,25 +1,60 @@
-export { Canvas2DViewport, type CartesianCurve2D } from "./Canvas2DViewport";
+export {
+  Canvas2DViewport,
+  type CartesianCurve2D,
+  type ContourLayer2D,
+  type ParametricCurve2D,
+  type PolarCurve2D,
+} from "./Canvas2DViewport";
+export {
+  computeMarchingSquares,
+  type ContourLevelResult,
+  type ContourSegment,
+} from "./marching-squares";
 export {
   normalizeCartesianInput,
   type NormalizeCartesianResult,
 } from "./normalize-cartesian";
-export { sampleCartesianCurve, type CurveSegments } from "./sampling";
+export {
+  sampleCartesianCurve,
+  sampleParametricCurve,
+  samplePolarCurve,
+  type CurveSegments,
+  type ParametricSamplePoint,
+  type ParametricSegments,
+  type PolarSamplePoint,
+  type PolarSegments,
+} from "./sampling";
 export {
   STUDIO_COLOR_PALETTE,
   compileCartesianLayer,
+  compileStudioLayer,
   createCartesianLayer,
+  createLayerOfKind,
   duplicateCartesianLayer,
+  duplicateStudioLayer,
   findNearestCurvePoint,
+  findNearestSampledCandidate,
   formatInspectorValue,
   nextFunctionLabel,
   nextLayerColor,
+  nextLayerLabel,
+  normalizeImplicitInput,
+  parseLevelsInput,
   slidersToScope,
   syncDynamicSliders,
   type CartesianLayer,
+  type CartesianStudioLayer,
   type CompiledLayerState,
+  type ContourStudioLayer,
   type CurveInspectTarget,
   type DynamicSlider,
+  type ImplicitStudioLayer,
   type InspectedCurvePoint,
+  type ParametricStudioLayer,
+  type PolarStudioLayer,
+  type SampledInspectCandidate,
+  type StudioLayer,
+  type StudioLayerKind,
 } from "./studio-state";
 export {
   MAX_VIEWPORT_SPAN,

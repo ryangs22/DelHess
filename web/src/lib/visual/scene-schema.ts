@@ -99,16 +99,19 @@ const parametric2DLayerSchema = z
   .object({
     id: layerIdSchema,
     kind: z.literal("parametric2d"),
+    label: z.string().trim().min(1).max(16).optional(),
     xLatex: exprString,
     yLatex: exprString,
     tMin: finiteNumber,
     tMax: finiteNumber,
     color: colorString,
+    lineWidth: z.number().min(1).max(6).optional(),
+    lineStyle: lineStyleSchema.optional(),
     visible: z.boolean().default(true),
   })
   .strict()
   .superRefine((l, ctx) => {
-    if (l.tMin >= l.tMax) {
+    if (l.tMin >= l.tMax || !Number.isFinite(l.tMax - l.tMin)) {
       ctx.addIssue({ code: "custom", message: "tMin deve ser menor que tMax." });
     }
   });
@@ -117,15 +120,18 @@ const polar2DLayerSchema = z
   .object({
     id: layerIdSchema,
     kind: z.literal("polar2d"),
+    label: z.string().trim().min(1).max(16).optional(),
     rLatex: exprString,
     thetaMin: finiteNumber,
     thetaMax: finiteNumber,
     color: colorString,
+    lineWidth: z.number().min(1).max(6).optional(),
+    lineStyle: lineStyleSchema.optional(),
     visible: z.boolean().default(true),
   })
   .strict()
   .superRefine((l, ctx) => {
-    if (l.thetaMin >= l.thetaMax) {
+    if (l.thetaMin >= l.thetaMax || !Number.isFinite(l.thetaMax - l.thetaMin)) {
       ctx.addIssue({ code: "custom", message: "thetaMin deve ser menor que thetaMax." });
     }
   });
@@ -134,9 +140,25 @@ const contour2DLayerSchema = z
   .object({
     id: layerIdSchema,
     kind: z.literal("contour2d"),
+    label: z.string().trim().min(1).max(16).optional(),
     latex: exprString,
     levels: z.array(finiteNumber).min(1).max(16).optional(),
     color: colorString,
+    lineWidth: z.number().min(1).max(6).optional(),
+    lineStyle: lineStyleSchema.optional(),
+    visible: z.boolean().default(true),
+  })
+  .strict();
+
+const implicit2DLayerSchema = z
+  .object({
+    id: layerIdSchema,
+    kind: z.literal("implicit2d"),
+    label: z.string().trim().min(1).max(16).optional(),
+    latex: exprString,
+    color: colorString,
+    lineWidth: z.number().min(1).max(6).optional(),
+    lineStyle: lineStyleSchema.optional(),
     visible: z.boolean().default(true),
   })
   .strict();
@@ -169,6 +191,7 @@ export const sceneLayerSchema = z.discriminatedUnion("kind", [
   parametric2DLayerSchema,
   polar2DLayerSchema,
   contour2DLayerSchema,
+  implicit2DLayerSchema,
   surface3DLayerSchema,
   vectorFieldLayerSchema,
 ]);

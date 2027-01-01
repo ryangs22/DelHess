@@ -43,15 +43,20 @@ const visualIndexForStudio = {
   MAX_SCENE_SLIDERS: 6,
   shouldBreakSegment2D: discontinuityModule.shouldBreakSegment2D,
 };
+const graphConstants = loadTsModule('src/components/visual-2d/graph-constants.ts', {
+  '@/lib/math-eval': compilerModule,
+});
 const studioState = loadTsModule('src/components/visual-2d/studio-state.ts', {
   '@/lib/math-eval': compilerModule,
   '@/lib/visual': visualIndexForStudio,
   './normalize-cartesian': normalizeCartesian,
+  './graph-constants': graphConstants,
 });
 const samplingModule = loadTsModule('src/components/visual-2d/sampling.ts', {
   '@/lib/visual': visualIndexMock,
   './viewport-math': viewportMath,
 });
+const marchingSquares = loadTsModule('src/components/visual-2d/marching-squares.ts');
 
 test('preserves 1:1 mathematical aspect ratio and maps world <-> screen accurately', () => {
   const raw = { xMin: -8, xMax: 8, yMin: -5, yMax: 5 };
@@ -210,4 +215,199 @@ test('inspects nearest valid curve point and ignores out-of-domain or distant cu
   // At x = -4, sqrt(x) is NaN so only f(-4) = 16 is finite; cursor at y = 0 is too far
   const miss = studioState.findNearestCurvePoint(curves, -4, 0, 50, { a: 1 }, 28);
   assert.equal(miss, null);
+});
+
+test('samples parametric circle, ellipse, Lissajous, and cycloid accurately', () => {
+  const bounds = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+
+  const cx = compilerModule.compileLatexScalar('2\\cos(t)').evaluate;
+  const cy = compilerModule.compileLatexScalar('2\\sin(t)').evaluate;
+  const circle = samplingModule.sampleParametricCurve(cx, cy, 0, Math.PI * 2, 120, bounds);
+  assert.equal(circle.length, 1);
+  assert.ok(circle[0].every((p) => Math.abs(Math.hypot(p.x, p.y) - 2) < 1e-9));
+
+  const ex = compilerModule.compileLatexScalar('3\\cos(t)').evaluate;
+  const ey = compilerModule.compileLatexScalar('2\\sin(t)').evaluate;
+  const ellipse = samplingModule.sampleParametricCurve(ex, ey, 0, Math.PI * 2, 120, bounds);
+  assert.ok(ellipse[0].every((p) => Math.abs((p.x * p.x) / 9 + (p.y * p.y) / 4 - 1) < 1e-9));
+
+  const lx = compilerModule.compileLatexScalar('\\sin(3t)').evaluate;
+  const ly = compilerModule.compileLatexScalar('\\sin(2t)').evaluate;
+  const lissajous = samplingModule.sampleParametricCurve(lx, ly, 0, Math.PI * 2, 180, bounds);
+  assert.equal(lissajous.length, 1);
+
+  const cycX = compilerModule.compileLatexScalar('t-\\sin(t)').evaluate;
+  const cycY = compilerModule.compileLatexScalar('1-\\cos(t)').evaluate;
+  const cycloid = samplingModule.sampleParametricCurve(cycX, cycY, 0, Math.PI * 2, 120, bounds);
+  assert.equal(cycloid.length, 1);
+  assert.ok(cycloid[0].every((p) => p.y >= -1e-9 && p.y <= 2 + 1e-9));
+});
+
+test('samples polar rose, cardioid, Archimedes spiral, and negative radii', () => {
+  const bounds = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+
+  const roseFn = compilerModule.compileLatexScalar('2\\cos(3\\theta)').evaluate;
+  const rose = samplingModule.samplePolarCurve(roseFn, 0, Math.PI * 2, 180, bounds);
+  assert.equal(rose.length, 1);
+
+  const cardFn = compilerModule.compileLatexScalar('1+\\cos(\\theta)').evaluate;
+  const card = samplingModule.samplePolarCurve(cardFn, 0, Math.PI * 2, 180, bounds);
+  assert.equal(card.length, 1);
+  assert.ok(Math.abs(card[0][0].x - 2) < 1e-9);
+
+  const spiralFn = compilerModule.compileLatexScalar('0.5\\theta').evaluate;
+  const spiral = samplingModule.samplePolarCurve(spiralFn, 0, Math.PI * 4, 180, bounds);
+  assert.equal(spiral.length, 1);
+  assert.ok(spiral[0][spiral[0].length - 1].r > spiral[0][0].r);
+
+  const limaconFn = compilerModule.compileLatexScalar('1+2\\cos(\\theta)').evaluate;
+  const limacon = samplingModule.samplePolarCurve(limaconFn, Math.PI, Math.PI + 0.1, 24, bounds);
+  assert.ok(Math.abs(limacon[0][0].r - (-1)) < 1e-9);
+  assert.ok(Math.abs(limacon[0][0].x - 1) < 1e-9);
+});
+
+test('computes Marching Squares for level curves, saddle xy, implicit circle, and invalid domains', () => {
+  const bounds = { xMin: -4, xMax: 4, yMin: -4, yMax: 4 };
+
+  const paraboloid = compilerModule.compileLatexScalar('x^2 + y^2').evaluate;
+  const levels = marchingSquares.computeMarchingSquares(paraboloid, bounds, 48, [1, 4, 9]);
+  assert.equal(levels.length, 3);
+  for (const res of levels) {
+    assert.ok(res.segments.length > 10, `Level ${res.level} should produce segments`);
+    for (const [p1, p2] of res.segments) {
+      assert.ok(Math.abs(p1.x * p1.x + p1.y * p1.y - res.level) < 0.2);
+      assert.ok(Math.abs(p2.x * p2.x + p2.y * p2.y - res.level) < 0.2);
+    }
+  }
+
+  const saddle = compilerModule.compileLatexScalar('x y').evaluate;
+  const saddleRes = marchingSquares.computeMarchingSquares(saddle, bounds, 48, [-1, 1]);
+  assert.ok(saddleRes[0].segments.length > 10);
+  assert.ok(saddleRes[1].segments.length > 10);
+
+  const implicitLayer = {
+    id: 'imp-1',
+    kind: 'implicit2d',
+    label: 'Eq. 1',
+    latex: 'x^2 + y^2 = 9',
+    color: '#b64d78',
+    lineWidth: 2,
+    lineStyle: 'solid',
+    visible: true,
+  };
+  const compiledImplicit = studioState.compileStudioLayer(implicitLayer);
+  assert.equal(compiledImplicit.ok, true);
+  const circleSegs = marchingSquares.computeMarchingSquares(
+    compiledImplicit.evaluator,
+    bounds,
+    48,
+    compiledImplicit.levels,
+  );
+  assert.ok(circleSegs[0].segments.length > 20);
+
+  const logLayer = compilerModule.compileLatexScalar('\\ln(x) - y').evaluate;
+  const logSegs = marchingSquares.computeMarchingSquares(logLayer, bounds, 40, [0]);
+  assert.ok(logSegs[0].segments.length > 0);
+  for (const [p1, p2] of logSegs[0].segments) {
+    assert.ok(p1.x > 0 && p2.x > 0 && Number.isFinite(p1.y) && Number.isFinite(p2.y));
+  }
+});
+
+test('coexists all layer types, isolates errors, and shares sliders without treating t or theta as parameters', () => {
+  const layers = [
+    studioState.createLayerOfKind([], 'cartesian2d'),
+    studioState.createLayerOfKind([], 'parametric2d'),
+    studioState.createLayerOfKind([], 'polar2d'),
+    studioState.createLayerOfKind([], 'contour2d'),
+    studioState.createLayerOfKind([], 'implicit2d'),
+  ];
+  layers[0].latex = 'a x';
+  layers[1].xLatex = 'a\\cos(t)';
+  layers[2].rLatex = 'k\\cos(3\\theta)';
+  layers[3].levelsText = 'invalid-level';
+
+  const compiled = layers.map((l) => studioState.compileStudioLayer(l));
+  assert.equal(compiled[0].ok, true);
+  assert.equal(compiled[1].ok, true);
+  assert.equal(compiled[2].ok, true);
+  assert.equal(compiled[3].ok, false);
+  assert.equal(compiled[4].ok, true);
+
+  const { sliders } = studioState.syncDynamicSliders(compiled, []);
+  assert.deepEqual([...sliders.map((s) => s.name)], ['a', 'k']);
+});
+
+test('accepts exact constant expressions in ranges and real level lists', () => {
+  for (const [input, expected] of [
+    ['2π', 2 * Math.PI], ['2pi', 2 * Math.PI], ['pi/2', Math.PI / 2],
+    ['\\frac{\\pi}{4}', Math.PI / 4], ['-1,25', -1.25], ['1e-7', 1e-7],
+    ['sqrt(2)', Math.sqrt(2)], ['e', Math.E],
+  ]) {
+    const parsed = graphConstants.parseGraphConstant(input);
+    assert.equal(parsed.ok, true, input);
+    assert.ok(Math.abs(parsed.value - expected) < 1e-12);
+    const roundtrip = graphConstants.parseGraphConstant(graphConstants.formatGraphConstant(parsed.value));
+    assert.ok(roundtrip.ok && Math.abs(roundtrip.value - expected) < 1e-12);
+  }
+  for (const input of ['', 'x', 'a+1', '1/0', 'sqrt(-1)', '1e999']) {
+    assert.equal(graphConstants.parseGraphConstant(input).ok, false, input);
+  }
+  assert.deepEqual([...studioState.parseLevelsInput('0,5; -2; pi; 0,5').levels], [0.5, -2, Math.PI]);
+  assert.deepEqual([...studioState.parseLevelsInput('1, 4, 9').levels], [1, 4, 9]);
+  assert.equal(studioState.parseLevelsInput('1; x').ok, false);
+  assert.equal(studioState.createLayerOfKind([], 'polar2d').thetaMax, 2 * Math.PI);
+});
+
+test('normalizes explicit parametric, polar and level assignments and rejects unbound coordinates', () => {
+  const p = studioState.createLayerOfKind([], 'parametric2d');
+  const r = studioState.createLayerOfKind([], 'polar2d');
+  const c = studioState.createLayerOfKind([], 'contour2d');
+  const pResult = studioState.compileStudioLayer({ ...p, xLatex: 'x(t)=a t', yLatex: 'y(t)=t^2' });
+  assert.ok(pResult.ok);
+  assert.equal(pResult.xEvaluator({ a: 2, t: 3 }), 6);
+  assert.equal(pResult.yEvaluator({ t: 3 }), 9);
+  assert.equal(studioState.compileStudioLayer({ ...p, xLatex: 'x+t' }).ok, false);
+  assert.equal(studioState.compileStudioLayer({ ...p, tMin: 2, tMax: 1 }).ok, false);
+  const rResult = studioState.compileStudioLayer({ ...r, rLatex: 'r(\\theta)=k\\cos(\\theta)' });
+  assert.ok(rResult.ok);
+  assert.equal(rResult.rEvaluator({ k: 2, theta: 0 }), 2);
+  assert.equal(studioState.compileStudioLayer({ ...r, rLatex: 'x+\\theta' }).ok, false);
+  const cResult = studioState.compileStudioLayer({ ...c, latex: 'F(x,y)=a x^2+y^2', levelsText: '1;2' });
+  assert.ok(cResult.ok);
+  assert.equal(cResult.evaluator({ a: 2, x: 1, y: 1 }), 3);
+  assert.equal(studioState.compileStudioLayer({ ...c, latex: 'x^2+y^2=9' }).ok, false);
+  assert.equal(normalizeCartesian.normalizeCartesianInput('p(x)=x').ok, true);
+  assert.equal(normalizeCartesian.normalizeCartesianInput('f_{2}(x)=x').ok, true);
+  const synced = studioState.syncDynamicSliders([pResult, rResult, cResult], []);
+  assert.deepEqual([...synced.sliders.map(s => s.name)], ['a', 'k']);
+});
+
+test('does not draw a false zero contour through an unsampled pole and preserves scaled levels', () => {
+  const bounds = { xMin: -3.2, xMax: 4, yMin: -4, yMax: 4 };
+  const pole = marchingSquares.computeMarchingSquares(({ x }) => 1/x, bounds, 48, [0]);
+  assert.equal(pole[0].segments.length, 0);
+  const nearVertex = marchingSquares.computeMarchingSquares(({ x }) => 1/(x - 1e-8), { xMin: -4, xMax: 4, yMin: -4, yMax: 4 }, 48, [0]);
+  assert.equal(nearVertex[0].segments.length, 0);
+  for (const factor of [1e-12, 1, 1e8]) {
+    const result = marchingSquares.computeMarchingSquares(({ x, y }) => factor * (x*x + y*y), bounds, 48, [factor * 4]);
+    assert.ok(result[0].segments.length > 20, `scale ${factor}`);
+    for (const pair of result[0].segments) for (const point of pair) {
+      assert.ok(Math.abs(point.x * point.x + point.y * point.y - 4) < .08);
+    }
+  }
+});
+
+test('refines parametric and polar curves within a bounded budget and splits at poles', () => {
+  const bounds = { xMin: -2, xMax: 2, yMin: -2, yMax: 2 };
+  const segments = samplingModule.sampleParametricCurve(s => s.t, s => 1 / s.t, -1, 1, 25, bounds);
+  assert.ok(segments.length >= 2);
+  assert.ok(segments.every(segment => !(segment.some(p => p.param < 0) && segment.some(p => p.param > 0))));
+  let evaluations = 0;
+  const curve = samplingModule.samplePolarCurve(s => { evaluations++; return Math.sin(30 * s.theta); }, 0, 2 * Math.PI, 40, bounds);
+  assert.ok(curve.flat().length > 40);
+  assert.ok(evaluations <= 5 * 40 + 2);
+  // Coordenadas grandes não são, por si só, assíntotas.
+  const translated = samplingModule.sampleParametricCurve(s => 1000 + s.t, s => 1000 + s.t, 0, 1, 24,
+     { xMin: 999, xMax: 1002, yMin: 999, yMax: 1002 });
+  assert.equal(translated.length, 1);
 });

@@ -8,14 +8,14 @@ export type NormalizeCartesianResult =
   | { ok: true; expressionLatex: string }
   | { ok: false; error: string };
 
-function compactLatexLhs(lhs: string): string {
+export function compactLatexLhs(lhs: string): string {
   return lhs
     .replace(/\\(?:left|right|quad|qquad|enspace|enskip|thinspace|medspace|thickspace)\b/g, "")
     .replace(/\\[,;:! ]/g, "")
     .replace(/\s+/g, "");
 }
 
-const EXPLICIT_LHS_PATTERN = /^(?:y|[fghy]\((?:x|\{x\})\))$/;
+const EXPLICIT_LHS_PATTERN = /^(?:y|[fghpqrsuy](?:_(?:\d+|\{\d+\}))?\((?:x|\{x\})\))$/;
 
 export function normalizeCartesianInput(rawLatex: string): NormalizeCartesianResult {
   if (typeof rawLatex !== "string" || rawLatex.trim().length === 0) {
@@ -56,7 +56,7 @@ export function normalizeCartesianInput(rawLatex: string): NormalizeCartesianRes
     return {
       ok: false,
       error:
-        "Equações implícitas ainda não são suportadas no modo cartesiano. Use f(x), y = ... ou f(x) = ...",
+        "Para equações implícitas, altere o tipo de camada. Aqui use f(x), y = ... ou f(x) = ...",
     };
   }
 

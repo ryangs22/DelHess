@@ -17,11 +17,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { sampleCartesianCurve } from "./sampling";
+import { computeMarchingSquares } from "./marching-squares";
+import {
+  sampleCartesianCurve,
+  sampleParametricCurve,
+  samplePolarCurve,
+} from "./sampling";
 import {
   findNearestCurvePoint,
+  findNearestSampledCandidate,
   formatInspectorValue,
   type InspectedCurvePoint,
+  type SampledInspectCandidate,
 } from "./studio-state";
 import {
   computeNiceStep,
@@ -43,8 +50,44 @@ export interface CartesianCurve2D {
   label?: string;
 }
 
+export interface ParametricCurve2D {
+  id: string;
+  xEvaluator: ScalarEvaluator;
+  yEvaluator: ScalarEvaluator;
+  tMin: number;
+  tMax: number;
+  color?: string;
+  lineWidth?: number;
+  lineStyle?: LineStyle;
+  label?: string;
+}
+
+export interface PolarCurve2D {
+  id: string;
+  rEvaluator: ScalarEvaluator;
+  thetaMin: number;
+  thetaMax: number;
+  color?: string;
+  lineWidth?: number;
+  lineStyle?: LineStyle;
+  label?: string;
+}
+
+export interface ContourLayer2D {
+  id: string;
+  evaluator: ScalarEvaluator;
+  levels: number[];
+  color?: string;
+  lineWidth?: number;
+  lineStyle?: LineStyle;
+  label?: string;
+}
+
 interface Canvas2DViewportProps {
   curves: CartesianCurve2D[];
+  parametricCurves?: ParametricCurve2D[];
+  polarCurves?: PolarCurve2D[];
+  contourLayers?: ContourLayer2D[];
   scope?: EvalScope;
   initialBounds?: ViewportBounds;
   quality?: VisualQualityPreset;
@@ -129,6 +172,9 @@ function getLineDashPattern(style: LineStyle | undefined, width: number): number
 
 export function Canvas2DViewport({
   curves,
+  parametricCurves = [],
+  polarCurves = [],
+  contourLayers = [],
   scope = {},
   initialBounds = DEFAULT_BOUNDS,
   quality,
@@ -164,14 +210,112 @@ export function Canvas2DViewport({
   const budget = getQualityBudget(effectiveQuality);
   const bounds = normalizeAspectBounds(rawBounds, size.width, size.height);
 
-  // Cache de amostragem para evitar recomputar curvas ao mover o cursor no inspetor
-  const sampledCurves = useMemo(() => {
+  const sampledCartesian = useMemo(() => {
     if (size.width <= 0 || size.height <= 0) return [];
     return curves.map((curve) => ({
       curve,
       segments: sampleCartesianCurve(curve.evaluator, bounds, budget.curveSamples1D, scope),
     }));
   }, [bounds, budget.curveSamples1D, curves, scope, size.height, size.width]);
+
+  const sampledParametric = useMemo(() => {
+    if (size.width <= 0 || size.height <= 0 || parametricCurves.length === 0) return [];
+    return parametricCurves.map((curve) => ({
+      curve,
+      segments: sampleParametricCurve(
+        curve.xEvaluator,
+        curve.yEvaluator,
+        curve.tMin,
+        curve.tMax,
+        budget.parametricSamples,
+        bounds,
+        scope,
+      ),
+    }));
+  }, [bounds, budget.parametricSamples, parametricCurves, scope, size.height, size.width]);
+
+  const sampledPolar = useMemo(() => {
+    if (size.width <= 0 || size.height <= 0 || polarCurves.length === 0) return [];
+    return polarCurves.map((curve) => ({
+      curve,
+      segments: samplePolarCurve(
+        curve.rEvaluator,
+        curve.thetaMin,
+        curve.thetaMax,
+        budget.parametricSamples,
+        bounds,
+        scope,
+      ),
+    }));
+  }, [bounds, budget.parametricSamples, polarCurves, scope, size.height, size.width]);
+
+  const sampledContours = useMemo(() => {
+    if (size.width <= 0 || size.height <= 0 || contourLayers.length === 0) return [];
+    return contourLayers.map((layer) => ({
+      layer,
+      levelResults: computeMarchingSquares(
+        layer.evaluator,
+        bounds,
+        budget.contourGridSize,
+        layer.levels,
+        scope,
+      ),
+    }));
+  }, [bounds, budget.contourGridSize, contourLayers, scope, size.height, size.width]);
+
+  const inspectCandidates = useMemo<SampledInspectCandidate[]>(() => {
+    const out: SampledInspectCandidate[] = [];
+    for (const { curve, segments } of sampledParametric) {
+      const color = curve.color ?? "#b64d78";
+      const label = curve.label ?? curve.id;
+      for (const seg of segments) {
+        for (const pt of seg) {
+          out.push({
+            curveId: curve.id,
+            label,
+            color,
+            x: pt.x,
+            y: pt.y,
+            detail: `t ≈ ${formatInspectorValue(pt.param)}`,
+          });
+        }
+      }
+    }
+    for (const { curve, segments } of sampledPolar) {
+      const color = curve.color ?? "#b64d78";
+      const label = curve.label ?? curve.id;
+      for (const seg of segments) {
+        for (const pt of seg) {
+          out.push({
+            curveId: curve.id,
+            label,
+            color,
+            x: pt.x,
+            y: pt.y,
+            detail: `r ≈ ${formatInspectorValue(pt.r)} · θ ≈ ${formatInspectorValue(pt.theta)} rad`,
+          });
+        }
+      }
+    }
+    for (const { layer, levelResults } of sampledContours) {
+      const color = layer.color ?? "#b64d78";
+      const label = layer.label ?? layer.id;
+      for (const res of levelResults) {
+        for (let i = 0; i < res.segments.length; i++) {
+          const [p1, p2] = res.segments[i];
+          out.push({
+            curveId: layer.id,
+            label,
+            color,
+            x: (p1.x + p2.x) / 2,
+            y: (p1.y + p2.y) / 2,
+            detail: `nível = ${formatInspectorValue(res.level)}`,
+          });
+        }
+      }
+    }
+    return out;
+  }, [sampledContours, sampledParametric, sampledPolar]);
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -319,18 +463,20 @@ export function Canvas2DViewport({
       ctx.fillText("0", origin.sx - 5, origin.sy + 4);
     }
 
-    // Curvas cartesianas
-    for (const { curve, segments } of sampledCurves) {
-      if (segments.length === 0) continue;
-
-      const lineWidth = curve.lineWidth ?? 2.25;
-      ctx.strokeStyle = curve.color ?? colors.defaultCurve;
-      ctx.lineWidth = lineWidth;
+    const strokePolylines = (
+      segments: { x: number; y: number }[][],
+      color: string | undefined,
+      lineWidth: number | undefined,
+      lineStyle: LineStyle | undefined,
+    ) => {
+      if (segments.length === 0) return;
+      const lw = lineWidth ?? 2.25;
+      ctx.strokeStyle = color ?? colors.defaultCurve;
+      ctx.lineWidth = lw;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      ctx.setLineDash(getLineDashPattern(curve.lineStyle, lineWidth));
+      ctx.setLineDash(getLineDashPattern(lineStyle, lw));
       ctx.beginPath();
-
       for (const seg of segments) {
         if (seg.length < 2) continue;
         const first = worldToScreen(seg[0].x, seg[0].y, bounds, width, height);
@@ -341,10 +487,46 @@ export function Canvas2DViewport({
         }
       }
       ctx.stroke();
+    };
+
+    // 1. Curvas cartesianas
+    for (const { curve, segments } of sampledCartesian) {
+      strokePolylines(segments, curve.color, curve.lineWidth, curve.lineStyle);
     }
+
+    // 2. Curvas paramétricas
+    for (const { curve, segments } of sampledParametric) {
+      strokePolylines(segments, curve.color, curve.lineWidth, curve.lineStyle);
+    }
+
+    // 3. Curvas polares
+    for (const { curve, segments } of sampledPolar) {
+      strokePolylines(segments, curve.color, curve.lineWidth, curve.lineStyle);
+    }
+
+    // 4. Curvas de nível e equações implícitas (segmentos independentes)
+    for (const { layer, levelResults } of sampledContours) {
+      const lw = layer.lineWidth ?? 2;
+      ctx.strokeStyle = layer.color ?? colors.defaultCurve;
+      ctx.lineWidth = lw;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.setLineDash(getLineDashPattern(layer.lineStyle, lw));
+      ctx.beginPath();
+      for (const res of levelResults) {
+        for (const [p1, p2] of res.segments) {
+          const s1 = worldToScreen(p1.x, p1.y, bounds, width, height);
+          const s2 = worldToScreen(p2.x, p2.y, bounds, width, height);
+          ctx.moveTo(s1.sx, s1.sy);
+          ctx.lineTo(s2.sx, s2.sy);
+        }
+      }
+      ctx.stroke();
+    }
+
     ctx.setLineDash([]);
 
-    // Inspetor de coordenadas (mira e ponto destacado)
+    // Inspetor de coordenadas
     if (inspect?.snapped) {
       const pt = worldToScreen(inspect.snapped.x, inspect.snapped.y, bounds, width, height);
       if (pt.sx >= -10 && pt.sx <= width + 10 && pt.sy >= -10 && pt.sy <= height + 10) {
@@ -370,9 +552,17 @@ export function Canvas2DViewport({
     }
 
     ctx.restore();
-  }, [bounds, budget.maxDpr, inspect, sampledCurves, size]);
+  }, [
+    bounds,
+    budget.maxDpr,
+    inspect,
+    sampledCartesian,
+    sampledContours,
+    sampledParametric,
+    sampledPolar,
+    size,
+  ]);
 
-  // Agenda renderização única por alteração de estado (zero loop ocioso)
   useEffect(() => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(() => {
@@ -387,7 +577,6 @@ export function Canvas2DViewport({
     };
   }, [draw, themeTick]);
 
-  // Wheel zoom centrado no cursor
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -420,11 +609,25 @@ export function Canvas2DViewport({
         return;
       }
       const world = screenToWorld(sx, sy, bounds, size.width, size.height);
+      const pxPerUnitX = size.width / (bounds.xMax - bounds.xMin);
       const pxPerUnitY = size.height / (bounds.yMax - bounds.yMin);
-      const snapped = findNearestCurvePoint(curves, world.x, world.y, pxPerUnitY, scope);
+
+      const cartesianHit = findNearestCurvePoint(curves, world.x, world.y, pxPerUnitY, scope);
+      const sampledHit = findNearestSampledCandidate(
+        inspectCandidates,
+        world.x,
+        world.y,
+        pxPerUnitX,
+        pxPerUnitY,
+      );
+
+      let snapped = cartesianHit;
+      if (sampledHit && (!snapped || sampledHit.screenDistancePx < snapped.screenDistancePx)) {
+        snapped = sampledHit;
+      }
       setInspect({ worldX: world.x, worldY: world.y, snapped });
     },
-    [bounds, curves, scope, size.height, size.width],
+    [bounds, curves, inspectCandidates, scope, size.height, size.width],
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -576,7 +779,6 @@ export function Canvas2DViewport({
         className="block h-full w-full cursor-grab touch-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring active:cursor-grabbing"
       />
 
-      {/* HUD do Inspetor de Coordenadas */}
       {inspect && (
         <div
           aria-live="polite"
@@ -592,6 +794,7 @@ export function Canvas2DViewport({
               <span className="font-semibold">{inspect.snapped.label}</span>
               <span className="truncate text-muted-foreground">
                 ({formatInspectorValue(inspect.snapped.x)}, {formatInspectorValue(inspect.snapped.y)})
+                {inspect.snapped.detail ? ` · ${inspect.snapped.detail}` : ""}
               </span>
             </>
           ) : (
@@ -618,7 +821,6 @@ export function Canvas2DViewport({
         </div>
       )}
 
-      {/* Barra compacta de controles SVG com tooltips */}
       <TooltipProvider delayDuration={250}>
         <div
           role="toolbar"

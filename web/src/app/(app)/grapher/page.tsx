@@ -13,7 +13,7 @@ export default function GrapherPage() {
       <PageHeader
         eyebrow="Estúdio Gráfico"
         title="Gráficos 2D & 3D"
-        description="Explore múltiplas funções no plano cartesiano com parâmetros dinâmicos, inspetor de coordenadas e detecção de descontinuidades."
+        description="Explore curvas cartesianas, paramétricas, polares, curvas de nível e equações implícitas no mesmo plano."
         actions={<Badge variant="neutral">Cartesiano 2D ativo · 3D em breve</Badge>}
         className="pb-4"
       />

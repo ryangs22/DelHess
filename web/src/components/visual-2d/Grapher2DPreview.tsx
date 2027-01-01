@@ -20,22 +20,33 @@ import { MathViewportShell } from "@/components/math/MathViewportShell";
 import { VerificationBadge } from "@/components/math/VerificationBadge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Canvas2DViewport, type CartesianCurve2D } from "./Canvas2DViewport";
+import { LayerKindSelect } from "./LayerKindSelect";
+import { GraphConstantInput } from "./GraphConstantInput";
+import {
+  Canvas2DViewport,
+  type CartesianCurve2D,
+  type ContourLayer2D,
+  type ParametricCurve2D,
+  type PolarCurve2D,
+} from "./Canvas2DViewport";
 import {
   STUDIO_COLOR_PALETTE,
-  compileCartesianLayer,
-  createCartesianLayer,
-  duplicateCartesianLayer,
+  compileStudioLayer,
+  createLayerOfKind,
+  duplicateStudioLayer,
+  nextLayerLabel,
   slidersToScope,
   syncDynamicSliders,
-  type CartesianLayer,
   type CompiledLayerState,
   type DynamicSlider,
+  type StudioLayer,
+  type StudioLayerKind,
 } from "./studio-state";
 
-const INITIAL_LAYERS: CartesianLayer[] = [
+const INITIAL_LAYERS: StudioLayer[] = [
   {
     id: "layer-f",
+    kind: "cartesian2d",
     label: "f(x)",
     latex: "a\\sin(x)",
     color: STUDIO_COLOR_PALETTE[0],
@@ -44,9 +55,13 @@ const INITIAL_LAYERS: CartesianLayer[] = [
     visible: true,
   },
   {
-    id: "layer-g",
-    label: "g(x)",
-    latex: "0.25x^2 - 1",
+    id: "layer-c",
+    kind: "parametric2d",
+    label: "c(t)",
+    xLatex: "2\\cos(t)",
+    yLatex: "2\\sin(t)",
+    tMin: 0,
+    tMax: 2 * Math.PI,
     color: STUDIO_COLOR_PALETTE[1],
     lineWidth: 2.25,
     lineStyle: "dashed",
@@ -66,16 +81,90 @@ const LINE_STYLE_OPTIONS: { label: string; value: LineStyle }[] = [
   { label: "Pontilhada", value: "dotted" },
 ];
 
+const STUDIO_PRESETS: { label: string; build: (existing: StudioLayer[]) => StudioLayer | null }[] = [
+  {
+    label: "Circunferência (param.)",
+    build: (existing) => createLayerOfKind(existing, "parametric2d"),
+  },
+  {
+    label: "Elipse (param.)",
+    build: (existing) => {
+      const base = createLayerOfKind(existing, "parametric2d");
+      return base && base.kind === "parametric2d"
+        ? { ...base, xLatex: "3\\cos(t)", yLatex: "1.8\\sin(t)" }
+        : null;
+    },
+  },
+  {
+    label: "Lissajous",
+    build: (existing) => {
+      const base = createLayerOfKind(existing, "parametric2d");
+      return base && base.kind === "parametric2d"
+        ? { ...base, xLatex: "3\\sin(3t)", yLatex: "2.5\\sin(2t)" }
+        : null;
+    },
+  },
+  {
+    label: "Cicloide",
+    build: (existing) => {
+      const base = createLayerOfKind(existing, "parametric2d");
+      return base && base.kind === "parametric2d"
+        ? { ...base, xLatex: "t-\\sin(t)", yLatex: "1-\\cos(t)", tMin: -2 * Math.PI, tMax: 2 * Math.PI }
+        : null;
+    },
+  },
+  {
+    label: "Rosácea polar",
+    build: (existing) => createLayerOfKind(existing, "polar2d"),
+  },
+  {
+    label: "Cardioide",
+    build: (existing) => {
+      const base = createLayerOfKind(existing, "polar2d");
+      return base && base.kind === "polar2d"
+        ? { ...base, rLatex: "1.5(1+\\cos(\\theta))" }
+        : null;
+    },
+  },
+  {
+    label: "Espiral Arquimedes",
+    build: (existing) => {
+      const base = createLayerOfKind(existing, "polar2d");
+      return base && base.kind === "polar2d"
+        ? { ...base, rLatex: "0.35\\theta", thetaMin: 0, thetaMax: 6 * Math.PI }
+        : null;
+    },
+  },
+  {
+    label: "Níveis x²+y²",
+    build: (existing) => createLayerOfKind(existing, "contour2d"),
+  },
+  {
+    label: "Níveis xy",
+    build: (existing) => {
+      const base = createLayerOfKind(existing, "contour2d");
+      return base && base.kind === "contour2d"
+        ? { ...base, latex: "xy", levelsText: "-4; -1; 1; 4" }
+        : null;
+    },
+  },
+  {
+    label: "Implícita x²+y²=9",
+    build: (existing) => createLayerOfKind(existing, "implicit2d"),
+  },
+];
+
 export function Grapher2DPreview() {
-  const [layers, setLayers] = useState<CartesianLayer[]>(INITIAL_LAYERS);
+  const [layers, setLayers] = useState<StudioLayer[]>(INITIAL_LAYERS);
   const [sliders, setSliders] = useState<DynamicSlider[]>([
     { name: "a", value: 1.5, min: -5, max: 5, step: 0.1 },
   ]);
   const [editingStyleId, setEditingStyleId] = useState<string | null>(null);
   const [editingSliderName, setEditingSliderName] = useState<string | null>(null);
+  const [presetsOpen, setPresetsOpen] = useState(false);
 
   const compiledLayers = useMemo<CompiledLayerState[]>(
-    () => layers.map((layer) => compileCartesianLayer(layer)),
+    () => layers.map((layer) => compileStudioLayer(layer)),
     [layers],
   );
 
@@ -86,36 +175,97 @@ export function Grapher2DPreview() {
 
   const scope = useMemo(() => slidersToScope(activeSliders), [activeSliders]);
 
-  const curves = useMemo<CartesianCurve2D[]>(() => {
-    const active: CartesianCurve2D[] = [];
+  const { cartesianCurves, parametricCurves, polarCurves, contourLayers } = useMemo(() => {
+    const cartesian: CartesianCurve2D[] = [];
+    const parametric: ParametricCurve2D[] = [];
+    const polar: PolarCurve2D[] = [];
+    const contour: ContourLayer2D[] = [];
+
     for (const entry of compiledLayers) {
-      if (!entry.layer.visible || !entry.ok || !entry.evaluator) continue;
-      active.push({
+      if (!entry.layer.visible || !entry.ok) continue;
+      const common = {
         id: entry.layer.id,
         label: entry.layer.label,
         color: entry.layer.color,
         lineWidth: entry.layer.lineWidth,
         lineStyle: entry.layer.lineStyle,
-        evaluator: entry.evaluator,
-      });
+      };
+      if (entry.kind === "cartesian2d") {
+        cartesian.push({ ...common, evaluator: entry.evaluator });
+      } else if (entry.kind === "parametric2d" && entry.layer.kind === "parametric2d") {
+        parametric.push({
+          ...common,
+          xEvaluator: entry.xEvaluator,
+          yEvaluator: entry.yEvaluator,
+          tMin: entry.layer.tMin,
+          tMax: entry.layer.tMax,
+        });
+      } else if (entry.kind === "polar2d" && entry.layer.kind === "polar2d") {
+        polar.push({
+          ...common,
+          rEvaluator: entry.rEvaluator,
+          thetaMin: entry.layer.thetaMin,
+          thetaMax: entry.layer.thetaMax,
+        });
+      } else if (entry.kind === "contour2d" || entry.kind === "implicit2d") {
+        contour.push({
+          ...common,
+          evaluator: entry.evaluator,
+          levels: entry.levels,
+        });
+      }
     }
-    return active;
+
+    return {
+      cartesianCurves: cartesian,
+      parametricCurves: parametric,
+      polarCurves: polar,
+      contourLayers: contour,
+    };
   }, [compiledLayers]);
 
-  const updateLayer = useCallback((id: string, patch: Partial<CartesianLayer>) => {
-    setLayers((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const updateLayer = useCallback((id: string, patch: Partial<StudioLayer>) => {
+    setLayers((prev) =>
+      prev.map((l) => (l.id === id ? ({ ...l, ...patch } as StudioLayer) : l)),
+    );
   }, []);
+
+  const handleChangeKind = (id: string, nextKind: StudioLayerKind) => {
+    setLayers((prev) =>
+      prev.map((l) => {
+        if (l.id !== id || l.kind === nextKind) return l;
+        const others = prev.filter((item) => item.id !== id);
+        const template = createLayerOfKind(others, nextKind, {
+          id: l.id,
+          color: l.color,
+          lineWidth: l.lineWidth,
+          lineStyle: l.lineStyle,
+          visible: l.visible,
+          label: nextLayerLabel(others, nextKind),
+        });
+        return template ?? l;
+      }),
+    );
+  };
 
   const handleAddLayer = () => {
     setLayers((prev) => {
-      const created = createCartesianLayer(prev, { latex: "x" });
+      const created = createLayerOfKind(prev, "cartesian2d");
       return created ? [...prev, created] : prev;
     });
   };
 
+  const handleApplyPreset = (build: (existing: StudioLayer[]) => StudioLayer | null) => {
+    setLayers((prev) => {
+      const created = build(prev);
+      return created ? [...prev, created] : prev;
+    });
+    setPresetsOpen(false);
+  };
+
   const handleDuplicateLayer = (id: string) => {
     setLayers((prev) => {
-      const dup = duplicateCartesianLayer(prev, id);
+      const dup = duplicateStudioLayer(prev, id);
       return dup ? [...prev, dup] : prev;
     });
   };
@@ -136,10 +286,10 @@ export function Grapher2DPreview() {
       return base.map((s) => {
         if (s.name !== name) return s;
         const next = { ...s, ...patch };
-        if (next.min >= next.max) {
-          next.max = next.min + 1;
+        if (![next.min, next.max, next.step, next.value].every(Number.isFinite)
+          || next.min >= next.max || !Number.isFinite(next.max - next.min) || next.step <= 0) {
+          return s;
         }
-        next.step = Number.isFinite(next.step) && next.step > 0 ? next.step : 0.1;
         next.value = Math.min(next.max, Math.max(next.min, next.value));
         return next;
       });
@@ -156,26 +306,54 @@ export function Grapher2DPreview() {
         />
       }
       controls={
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
+        <div className="space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-foreground">
-              Funções ({layers.length}/{MAX_SCENE_LAYERS})
+              Camadas ({layers.length}/{MAX_SCENE_LAYERS})
             </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={handleAddLayer}
-              disabled={layers.length >= MAX_SCENE_LAYERS}
-              className="h-8 rounded-full px-3 text-xs"
-            >
-              <Plus className="size-3.5" />
-              <span>Adicionar função</span>
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={presetsOpen ? "default" : "ghost"}
+                onClick={() => setPresetsOpen((p) => !p)}
+                disabled={layers.length >= MAX_SCENE_LAYERS}
+                className="h-7 rounded-full px-2.5 text-[11px]"
+              >
+                Exemplos
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={handleAddLayer}
+                disabled={layers.length >= MAX_SCENE_LAYERS}
+                className="h-7 rounded-full px-2.5 text-[11px]"
+              >
+                <Plus className="size-3.5" />
+                <span>Adicionar</span>
+              </Button>
+            </div>
           </div>
 
+          {presetsOpen && (
+            <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface-subtle/60 p-2">
+              {STUDIO_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => handleApplyPreset(preset.build)}
+                  className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-foreground transition-colors hover:border-primary hover:bg-accent-tint"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="space-y-3">
-            {compiledLayers.map(({ layer, ok, error }) => {
+            {compiledLayers.map((entry) => {
+              const { layer, ok } = entry;
               const styleOpen = editingStyleId === layer.id;
               return (
                 <div
@@ -185,26 +363,26 @@ export function Grapher2DPreview() {
                     !layer.visible && "opacity-65",
                   )}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setEditingStyleId(styleOpen ? null : layer.id)}
                         aria-label={`Personalizar aparência de ${layer.label}`}
                         title="Cor e estilo do traçado"
-                        className="inline-flex size-6 items-center justify-center rounded-full border border-border bg-surface transition-transform hover:scale-105"
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface transition-transform hover:scale-105"
                       >
                         <span
                           className="size-3 rounded-full"
                           style={{ backgroundColor: layer.color }}
                         />
                       </button>
-                      <span className="font-mono text-xs font-semibold text-foreground">
+                      <span className="truncate font-mono text-xs font-semibold text-foreground">
                         {layer.label}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex shrink-0 items-center gap-0.5">
                       <Button
                         type="button"
                         variant={styleOpen ? "secondary" : "ghost"}
@@ -238,7 +416,7 @@ export function Grapher2DPreview() {
                         onClick={() => handleDuplicateLayer(layer.id)}
                         disabled={layers.length >= MAX_SCENE_LAYERS}
                         aria-label={`Duplicar ${layer.label}`}
-                        title="Duplicar função"
+                        title="Duplicar camada"
                         className="size-7 rounded-lg"
                       >
                         <Copy className="size-3.5" />
@@ -250,13 +428,20 @@ export function Grapher2DPreview() {
                         onClick={() => handleDeleteLayer(layer.id)}
                         disabled={layers.length <= 1}
                         aria-label={`Excluir ${layer.label}`}
-                        title="Excluir função"
+                        title="Excluir camada"
                         className="size-7 rounded-lg"
                       >
                         <Trash2 className="size-3.5" />
                       </Button>
                     </div>
                   </div>
+
+                  <LayerKindSelect
+                    key={layer.id}
+                    label={layer.label}
+                    value={layer.kind}
+                    onChange={(kind) => handleChangeKind(layer.id, kind)}
+                  />
 
                   {styleOpen && (
                     <div className="space-y-2 rounded-lg border border-border bg-surface p-2 text-[11px]">
@@ -314,17 +499,112 @@ export function Grapher2DPreview() {
                     </div>
                   )}
 
-                  <MathInput
-                    label={`Expressão de ${layer.label}`}
-                    value={layer.latex}
-                    onChange={(nextLatex) => updateLayer(layer.id, { latex: nextLatex })}
-                    variant="compact"
-                    placeholder="Ex.: sin(x) ou y = x^2"
-                  />
+                  {layer.kind === "cartesian2d" && (
+                    <MathInput
+                      label={`Expressão de ${layer.label}`}
+                      value={layer.latex}
+                      onChange={(latex) => updateLayer(layer.id, { latex })}
+                      variant="compact"
+                      placeholder="Ex.: sin(x) ou y = x^2"
+                    />
+                  )}
 
-                  {!ok && error && (
+                  {layer.kind === "parametric2d" && (
+                    <div className="space-y-2">
+                      <MathInput
+                        label="x(t)"
+                        value={layer.xLatex}
+                        onChange={(xLatex) => updateLayer(layer.id, { xLatex })}
+                        variant="compact"
+                        placeholder="Ex.: 2\cos(t)"
+                      />
+                      <MathInput
+                        label="y(t)"
+                        value={layer.yLatex}
+                        onChange={(yLatex) => updateLayer(layer.id, { yLatex })}
+                        variant="compact"
+                        placeholder="Ex.: 2\sin(t)"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <GraphConstantInput
+                          label="t mín"
+                          value={layer.tMin}
+                          onChange={(value) => updateLayer(layer.id, { tMin: value })}
+                        />
+                        <GraphConstantInput
+                          label="t máx"
+                          value={layer.tMax}
+                          onChange={(value) => updateLayer(layer.id, { tMax: value })}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {layer.kind === "polar2d" && (
+                    <div className="space-y-2">
+                      <MathInput
+                        label="r(θ) · θ em radianos"
+                        value={layer.rLatex}
+                        onChange={(rLatex) => updateLayer(layer.id, { rLatex })}
+                        variant="compact"
+                        placeholder="Ex.: 1+\cos(\theta)"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <GraphConstantInput
+                          label="θ mín (rad)"
+                          value={layer.thetaMin}
+                          onChange={(value) => updateLayer(layer.id, { thetaMin: value })}
+                        />
+                        <GraphConstantInput
+                          label="θ máx (rad)"
+                          value={layer.thetaMax}
+                          onChange={(value) => updateLayer(layer.id, { thetaMax: value })}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {layer.kind === "contour2d" && (
+                    <div className="space-y-2">
+                      <MathInput
+                        label="Função F(x, y)"
+                        value={layer.latex}
+                        onChange={(latex) => updateLayer(layer.id, { latex })}
+                        variant="compact"
+                        placeholder="Ex.: x^2 + y^2"
+                      />
+                      <label className="block space-y-0.5 text-[11px] text-muted-foreground">
+                        <span>Níveis c</span>
+                        <input
+                          type="text"
+                          aria-describedby={`${layer.id}-levels-help`}
+                          value={layer.levelsText}
+                          onChange={(e) =>
+                            updateLayer(layer.id, { levelsText: e.target.value })
+                          }
+                          placeholder="1; 4; 9"
+                          className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 font-mono text-foreground"
+                        />
+                        <span id={`${layer.id}-levels-help`} className="block leading-snug">
+                          Separe com ponto e vírgula: 0,5; 2π; 4. Listas antigas com vírgulas continuam válidas.
+                        </span>
+                      </label>
+                    </div>
+                  )}
+
+                  {layer.kind === "implicit2d" && (
+                    <MathInput
+                      label="Equação implícita"
+                      value={layer.latex}
+                      onChange={(latex) => updateLayer(layer.id, { latex })}
+                      variant="compact"
+                      placeholder="Ex.: x^2 + y^2 = 9"
+                    />
+                  )}
+
+                  {!ok && (
                     <p role="alert" className="text-[11px] leading-snug text-status-error">
-                      {error}
+                      {entry.error}
                     </p>
                   )}
                 </div>
@@ -333,12 +613,10 @@ export function Grapher2DPreview() {
           </div>
 
           {activeSliders.length > 0 && (
-            <div className="space-y-3 border-t border-border pt-4">
-              <div className="flex items-center justify-between text-xs">
-                <p className="font-medium text-foreground">
-                  Parâmetros ({activeSliders.length}/{MAX_SCENE_SLIDERS})
-                </p>
-              </div>
+            <div className="space-y-3 border-t border-border pt-3.5">
+              <p className="text-xs font-medium text-foreground">
+                Parâmetros ({activeSliders.length}/{MAX_SCENE_SLIDERS})
+              </p>
 
               {activeSliders.map((slider) => {
                 const configOpen = editingSliderName === slider.name;
@@ -382,41 +660,24 @@ export function Grapher2DPreview() {
 
                     {configOpen && (
                       <div className="grid grid-cols-3 gap-1.5 pt-1 text-[11px]">
-                        <label className="space-y-0.5 text-muted-foreground">
-                          <span>Mín</span>
-                          <input
-                            type="number"
-                            value={slider.min}
-                            onChange={(e) =>
-                              updateSlider(slider.name, { min: Number(e.target.value) })
-                            }
-                            className="w-full rounded-md border border-border bg-surface px-1.5 py-1 font-mono text-foreground"
-                          />
-                        </label>
-                        <label className="space-y-0.5 text-muted-foreground">
-                          <span>Máx</span>
-                          <input
-                            type="number"
-                            value={slider.max}
-                            onChange={(e) =>
-                              updateSlider(slider.name, { max: Number(e.target.value) })
-                            }
-                            className="w-full rounded-md border border-border bg-surface px-1.5 py-1 font-mono text-foreground"
-                          />
-                        </label>
-                        <label className="space-y-0.5 text-muted-foreground">
-                          <span>Passo</span>
-                          <input
-                            type="number"
-                            min={0.01}
-                            step={0.05}
-                            value={slider.step}
-                            onChange={(e) =>
-                              updateSlider(slider.name, { step: Number(e.target.value) })
-                            }
-                            className="w-full rounded-md border border-border bg-surface px-1.5 py-1 font-mono text-foreground"
-                          />
-                        </label>
+                        <GraphConstantInput
+                          label="Mín"
+                          value={slider.min}
+                          onChange={(value) => updateSlider(slider.name, { min: value })}
+                          validate={(value) => value < slider.max && Number.isFinite(slider.max - value) ? null : "Deve ser menor que o máximo."}
+                        />
+                        <GraphConstantInput
+                          label="Máx"
+                          value={slider.max}
+                          onChange={(value) => updateSlider(slider.name, { max: value })}
+                          validate={(value) => value > slider.min && Number.isFinite(value - slider.min) ? null : "Deve ser maior que o mínimo."}
+                        />
+                        <GraphConstantInput
+                          label="Passo"
+                          value={slider.step}
+                          onChange={(value) => updateSlider(slider.name, { step: value })}
+                          validate={(value) => value > 0 ? null : "O passo deve ser positivo."}
+                        />
                       </div>
                     )}
                   </div>
@@ -435,9 +696,12 @@ export function Grapher2DPreview() {
       }
     >
       <Canvas2DViewport
-        curves={curves}
+        curves={cartesianCurves}
+        parametricCurves={parametricCurves}
+        polarCurves={polarCurves}
+        contourLayers={contourLayers}
         scope={scope}
-        ariaLabel="Plano cartesiano interativo com múltiplas funções"
+        ariaLabel="Estúdio 2D com funções cartesianas, paramétricas, polares e curvas de nível"
       />
     </MathViewportShell>
   );
