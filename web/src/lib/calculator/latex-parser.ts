@@ -215,6 +215,7 @@ export function latexToExpression(source: string): string {
     if (t.kind !== "command") throw Error("Expressão incompleta ou operador inesperado.");
     if (t.value === "pi") return "pi";
     if (t.value === "infty") return "oo";
+    if (t.value === "theta" || t.value === "phi") return t.value;
     if (["frac", "dfrac", "tfrac"].includes(t.value)) {
       const numerator = fractionPart("numerador");
       const denominator = fractionPart("denominador");

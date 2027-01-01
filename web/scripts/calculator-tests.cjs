@@ -602,3 +602,8 @@ test('MathLive fraction tokens distinguish a zero denominator from a missing den
   assert.equal(convert('\\frac12'), '1/2');
   assert.equal(convert('\\frac{10}{2}'), '(10)/(2)');
 });
+
+test('converts LaTeX theta and phi commands to polar/spherical variables', () => {
+  assert.equal(convert('1+\\cos(2\\theta)'), '(1+cos((2*theta)))');
+  assert.equal(convert('\\sin(\\phi)+\\theta'), '(sin((phi))+theta)');
+});

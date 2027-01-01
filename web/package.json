@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test:search": "node scripts/search-regression.cjs",
     "test:unit": "node --test scripts/calculator-tests.cjs",
+    "test:math-eval": "node --test scripts/math-eval-tests.cjs",
     "test:api": "node --test scripts/api-tests.cjs",
-    "test": "npm run test:unit && npm run test:api && npm run test:search",
+    "test": "npm run test:unit && npm run test:math-eval && npm run test:api && npm run test:search",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate"
   },
@@ -23,6 +24,8 @@
     "@radix-ui/react-slot": "^1.5.6",
     "@radix-ui/react-tabs": "^1.2.8",
     "@radix-ui/react-tooltip": "^1.5.3",
+    "@react-three/fiber": "^9.8.2",
+    "@types/three": "^0.188.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "fuse.js": "^7.5.0",
@@ -33,6 +36,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.3",
+    "three": "^0.188.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
