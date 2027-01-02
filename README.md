@@ -7,7 +7,7 @@
 
 <br/>
 
-> **DelHess** é uma plataforma de estudo de Cálculo 1 a 4 em desenvolvimento, com **motor simbólico (SymPy)** e calculadora integrada. **Visualização 2D/3D interativa** e **IA tutora (Gemini)** fazem parte do MVP planejado.
+> **DelHess** é uma plataforma de estudo de Cálculo 1 a 4 em desenvolvimento, com **motor simbólico (SymPy)**, calculadora integrada e **Estúdio 2D interativo**. O Estúdio 3D, os laboratórios e a IA tutora (Gemini) fazem parte do MVP planejado.
 >
 > **Regra de ouro:** *a IA explica — o motor simbólico calcula, valida e prova.*
 
@@ -38,6 +38,7 @@
 IAs generativas erram conta. Em Cálculo, um sinal trocado invalida a questão inteira — e o aluno muitas vezes nem percebe. No **DelHess**, os cálculos da calculadora passam pelo **SymPy**. O projeto distingue resultados exatos, estados inconclusivos e, futuramente, explicações didáticas da IA:
 
 - **✅ Resultado exato:** resultado determinado simbolicamente pelo motor, sem afirmar que há uma demonstração passo a passo.
+- **📐 Visualização numérica:** curvas, derivadas aproximadas, tangentes e regiões são amostradas no navegador. A representação gráfica não comprova continuidade, domínio ou convergência; a derivada simbólica e a integral definida são consultadas separadamente no SymPy.
 - **💬 Explicação da IA (planejada):** linguagem didática; não substitui prova matemática.
 
 ---
@@ -46,13 +47,14 @@ IAs generativas erram conta. Em Cálculo, um sinal trocado invalida a questão i
 
 ## 🛠️ Stack Tecnológica
 
-Stack atual e planejada para o MVP. Os módulos 2D/3D, Auth, IA e deploy ainda não estão validados como entregues.
+Stack atual e planejada para o MVP. O motor 2D está em uso; Three.js e React Three Fiber estão instalados para o futuro 3D. Auth, IA, persistência e deploy de produção ainda são planejados.
 
 | Camada | Tecnologia |
 | :--- | :--- |
 | **Web & API (`web/`)** | Next.js 16 (App Router) + React + TypeScript + Tailwind CSS + shadcn/ui |
 | **Matemática na UI** | KaTeX + MathLive |
-| **Visualização 2D / 3D** | Mafs / Canvas 2D + Three.js (React Three Fiber) |
+| **Visualização 2D** | Canvas 2D HiDPI + avaliador AST TypeScript próprio, reutilizando o parser LaTeX |
+| **Visualização 3D (preparação)** | Three.js + React Three Fiber 9; renderização 3D ainda planejada |
 | **Motor Matemático (`math-engine/`)** | FastAPI + SymPy |
 | **Auth** | Auth.js v5 (`next-auth@beta`) — Google/GitHub + e-mail/senha |
 | **Banco de Dados & ORM** | PostgreSQL (Neon) + Prisma ORM 7 (`@prisma/adapter-neon@7`) |
@@ -63,7 +65,7 @@ Stack atual e planejada para o MVP. Os módulos 2D/3D, Auth, IA e deploy ainda n
 
 ## ✨ Funcionalidades (MVP)
 
-O motor independente (Fase 2) e a calculadora integrada (Fase 3) estão implementados. A pesquisa, a documentação e a validação manual da calculadora básica foram concluídas; o build final de produção ainda precisa ser confirmado no ambiente local. Os demais módulos abaixo descrevem o escopo planejado do MVP, não funcionalidades já conectadas.
+**Estado atual:** Fases 0–3 concluídas em seu escopo funcional básico; Fase 4 em andamento, com 4.1, 4.2 e 4.3a–4.3c implementadas e validadas funcionalmente. A próxima etapa é a **4.3d — Análise de funções**. A validação final de produção (build, desempenho e deploy) não foi registrada nesta atualização. As funcionalidades futuras continuam identificadas como planejadas.
 
 **1. 🧮 Calculadora Simbólica (`/calculator`) — escopo funcional básico concluído:**
 
@@ -81,33 +83,49 @@ Os atalhos de integral iniciam modelos vazios e permitem a progressão definida 
 
 **Pendências do escopo original:** histórico local/persistente, permalink do cálculo (expressão e parâmetros), cópia LaTeX/código SymPy, derivação implícita de equações e geração/apresentação de passos verificáveis. Esses itens permanecem planejados, não foram declarados concluídos. Veja [ROADMAP.md](./ROADMAP.md).
 
-**2. 📐 Estúdio de Gráficos 2D & 3D:**
-Funções, curvas paramétricas e polares, superfícies `z = f(x, y)`, curvas de nível, plano tangente e campos vetoriais, com sliders fluidos avaliados direto no navegador e link compartilhável.
+**2. 📐 Estúdio de Gráficos 2D & 3D (`/grapher`) — 2D funcional até a Fase 4.3c:**
 
-**3. 🔬 Laboratório de Intuição Visual:**
+| Recurso | Cobertura atual |
+| :--- | :--- |
+| Cartesiana | Expressão em x, `y = ...` ou `f(x) = ...` |
+| Paramétrica | `x(t)`, `y(t)` e intervalo de t |
+| Polar | `r(θ)` e intervalo angular em radianos |
+| Curvas de nível | `F(x,y) = c`, até 16 níveis por camada (por exemplo, `1; 4; 9`) |
+| Implícita | Equações em x e y, convertidas em diferença igual a zero |
+| Camadas e parâmetros | Até 8 camadas e 6 sliders dinâmicos compartilhados; cor, espessura, estilo, visibilidade, duplicação e remoção |
+| Análise cartesiana | Primeira derivada aproximada, reta tangente com ponto ajustável e preenchimento assinado por regiões da integral definida |
+| Resultados simbólicos | Derivada de primeira ordem e integral definida calculadas sob demanda pelo SymPy |
+
+O motor 2D usa Canvas nativo com grade adaptativa, proporção 1:1, pan, zoom, gestos de toque, inspetor de coordenadas, temas claro/escuro e painel responsivo. Em telas menores, os parâmetros ficam em um painel de acesso separado; a expansão da área gráfica é reservada ao desktop. Os limites e níveis aceitam constantes reais, como `2π` e `π/2`.
+
+A análise gráfica não ocupa o limite de camadas e acompanha os valores dos sliders. O cálculo simbólico é acionado pelos botões; movimentar o gráfico e sliders não dispara requisições automaticamente. O preenchimento da região de integração é ilustrativo, não uma quadratura nem prova de convergência. A busca global, a serialização da cena na interface, as análises de raízes/extremos/continuidade/interseções, superfícies 3D, campos vetoriais e laboratórios ainda exigem as próximas subetapas.
+
+**Entrada matemática compartilhada:** o MathLive aceita colagem de notações comuns ASCII, Unicode e LaTeX (ex.: `x^2`, `x²`, `a·sin(x)`, `1/x`, `|x|`). O circunflexo físico ABNT2 aciona a navegação nativa para o expoente, evitando dupla inserção; o teclado virtual continua disponível. A entrada matemática ainda é limitada ao subconjunto suportado pelo parser.
+
+**3. 🔬 Laboratório de Intuição Visual (planejado):**
 Três simulações interativas cobrindo Cálculo 1 a 4: Polinômio de Taylor termo a termo, Gradiente + Plano Tangente 3D, e Divergente/Rotacional com fluxo de partículas.
 
-**4. 🤖 Tutor IA com Guardrail Simbólico:**
+**4. 🤖 Tutor IA com Guardrail Simbólico (planejado):**
 Chat que consulta o SymPy via *tool calling* para toda conta e traduz o resultado em linguagem simples, sempre separando o que foi verificado do que é explicação.
 
-**5. 🔍 Corretor "Onde Eu Errei?":**
+**5. 🔍 Corretor "Onde Eu Errei?" (planejado):**
 Cole os passos da sua resolução (MathLive/LaTeX) e o sistema verifica linha a linha, aponta a primeira passagem incorreta e dá uma dica antes de revelar a solução. *(Leitura por foto do caderno: ver Roadmap.)*
 
-**6. 🧠 Caderno de Erros com Flashcards (SM-2):**
+**6. 🧠 Caderno de Erros com Flashcards (SM-2) (planejado):**
 Cada erro do corretor vira um flashcard de revisão espaçada categorizado pelo tipo de falha (`SINAL`, `REGRA`, `CONCEITO`, `LIMITES`, `JACOBIANO`, `ALGEBRA`).
 
-**7. 🪤 Mural de Pegadinhas & Contraexemplos:**
+**7. 🪤 Mural de Pegadinhas & Contraexemplos (planejado):**
 Clássicos de prova com gráfico interativo: função contínua não derivável, parciais existentes sem continuidade, série harmônica divergente e limite dependente de caminho.
 
-**8. 📝 Formulário & Cola de Prova:**
+**8. 📝 Formulário & Cola de Prova (planejado):**
 Catálogo pesquisável de derivadas, integrais, identidades e teoremas. Os favoritos geram uma folha A4 pronta para imprimir ou salvar em PDF (`@media print`).
 
-**9. 📊 Dashboard de Progresso:**
+**9. 📊 Dashboard de Progresso (planejado):**
 Aulas concluídas, erros agrupados por categoria e revisões pendentes.
 
-> **+ 📚 Aulas curtas em MDX:** 5 a 8 guias objetivos de Cálculo, cada um ligado ao laboratório ou ao gráfico correspondente.
+> **+ 📚 Aulas curtas em MDX (planejadas):** 5 a 8 guias objetivos de Cálculo, cada um ligado ao laboratório ou ao gráfico correspondente.
 >
-> **🔓 Acesso atual:** a calculadora funciona sem login e não depende de Gemini ou banco de dados. Cota diária por IP, contas e persistência fazem parte da arquitetura planejada.
+> **🔓 Acesso atual:** a calculadora e o Estúdio 2D funcionam sem login e não dependem de Gemini ou banco de dados. O desenho do gráfico funciona somente com o frontend; os cálculos simbólicos precisam do motor ativo. Cota diária por IP, contas e persistência fazem parte da arquitetura planejada.
 
 ---
 
@@ -153,7 +171,7 @@ Salve o arquivo e inicie a aplicação:
 npm run dev
 ```
 
-Abra `http://localhost:3000/calculator`. A saúde do motor pode ser verificada em `http://127.0.0.1:8000/health`. Se o Next.js informar que a porta 3000 está ocupada pelo mesmo projeto, utilize o servidor existente. Reinicie-o após alterações no arquivo de ambiente.
+Abra `http://localhost:3000/calculator` (calculadora) ou `http://localhost:3000/grapher` (Estúdio 2D). O Estúdio pode traçar curvas e análises numéricas sem FastAPI; para consultar resultados simbólicos, mantenha os dois serviços ativos. A saúde do motor pode ser verificada em `http://127.0.0.1:8000/health`. Se o Next.js informar que a porta 3000 está ocupada pelo mesmo projeto, utilize o servidor existente. Reinicie-o após alterações no arquivo de ambiente.
 
 **Segurança:** nunca versione `web/.env.local`, outros arquivos de ambiente reais ou credenciais. Não use o prefixo `NEXT_PUBLIC_` na chave do motor. Os templates [web/.env.example](./web/.env.example) e [math-engine/.env.example](./math-engine/.env.example) documentam as variáveis sem armazenar segredos.
 
@@ -183,15 +201,15 @@ Na pasta `math-engine/`:
 .\.venv313\Scripts\python.exe -m compileall -q app tests
 ```
 
-A validação manual com os serviços conectados foi aprovada pelo desenvolvedor. O motor teve 48 testes Python aprovados na Fase 2 e não foi alterado nos ajustes finais da calculadora. Após as últimas correções da Fase 3, 75 testes isolados de lógica passaram no ambiente de revisão; isso não substitui a execução da suíte completa do projeto, do lint, typecheck e do build final no ambiente local.
+O comando `npm test` agrega `test:unit`, `test:math-eval`, `test:visual-2d`, `test:api` e `test:search`. O motor teve 48 testes Python aprovados na Fase 2; não houve mudança no backend durante as subetapas 4.1–4.3c. Na última execução completa documentada da 4.3b, passaram 80 testes unitários, 9 do avaliador, 16 do motor visual, 11 da API e 25 regressões de pesquisa (141 casos). A suíte visual foi ampliada para 29 casos, incluindo análise cartesiana, constantes simbólicas, singularidades e colagem/teclado; os 29 passaram em execução adaptada no ambiente de revisão. O desenvolvedor confirmou a validação manual da 4.3c, incluindo o teclado físico. O resultado da suíte agregada após a última correção, lint, typecheck e build de produção deve ser registrado a partir do ambiente local.
 
 ---
 
 ## 📄 Documentação
 
-**Sequência de desenvolvimento:** Fases 0–2 concluídas; Fase 3 com escopo funcional básico concluído e validação manual aprovada (build final a confirmar); Fase 4 — Visual (próxima etapa); Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP.
+**Sequência de desenvolvimento:** Fases 0–3 concluídas no escopo funcional básico; Fase 4 — Visual (4.1–4.3c concluídas funcionalmente; 4.3d próxima); Fase 5 — IA verificada; Fase 6 — Corretor + Caderno de Erros; Fase 7 — Acabamento do MVP.
 
-A pesquisa global local, sem IA, oferece autocomplete, correspondência aproximada e atalhos para as operações da calculadora. Os resultados disponíveis abrem a categoria e, quando aplicável, a modalidade correspondente, como Hessiana, integral dupla ou Taylor. Os demais módulos permanecem identificados como preview ou planejados. Esses atalhos não são permalinks de cálculos preenchidos.
+A pesquisa global local, sem IA, oferece autocomplete, correspondência aproximada e atalhos para as operações da calculadora. Os resultados disponíveis abrem a categoria e, quando aplicável, a modalidade correspondente, como Hessiana, integral dupla ou Taylor. A atualização do catálogo de pesquisa para o Estúdio e os demais módulos visuais está prevista na 4.7; os estados cadastrados ainda não refletem todas as capacidades gráficas atuais. Esses atalhos não são permalinks de cálculos preenchidos.
 
 - **[ARCHITECTURE.md](./ARCHITECTURE.md):** arquitetura `web/` + `math-engine/`, fluxos, segurança, deploy e pontos de extensão.
 - **[ROADMAP.md](./ROADMAP.md):** próximos passos e funcionalidades (Corretor por foto, EDOs/Laplace/Fourier, Regiões 3D, Comparador de Métodos, Gerador de Exercícios e Modo Simulado).

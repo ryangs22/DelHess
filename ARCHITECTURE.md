@@ -11,8 +11,8 @@
 > **A IA explica. O SymPy calcula, valida e prova.**
 
 Regras derivadas:
-1. Toda derivada, integral, limite, gabarito ou verificação passa pelo **SymPy** antes de chegar ao aluno.
-2. O SymPy só afirma o que consegue provar. Se não conseguir (timeout, expressão não suportada, equivalência indecidível), a resposta é `status: "unknown"`, nunca um chute.
+1. Toda resposta de cálculo simbólico, gabarito ou verificação passa pelo **SymPy** antes de chegar ao aluno. Visualizações interativas podem usar avaliação numérica no navegador, desde que explicitamente rotuladas: não são provas nem resultados simbólicos.
+2. O SymPy só afirma o que consegue provar. Resultados matematicamente inconclusivos usam o estado `unknown` quando previsto pelo contrato, nunca um chute. Erros de validação, transporte e timeout são tratados separadamente.
 3. A calculadora rotula os estados devolvidos pelo motor; explicações da IA deverão ser identificadas separadamente quando o Tutor existir. Resultado exato não equivale a uma demonstração dos passos.
 
 ---
@@ -24,7 +24,7 @@ Esta seção registra o escopo-alvo, não um inventário do que já está conclu
 | # | Feature | Depende de |
 | :- | :--- | :--- |
 | **1** | Calculadora simbólica com passos | `math-engine/` (SymPy) |
-| **2** | Estúdio de gráficos 2D/3D (link compartilhável) | Só `web/` |
+| **2** | Estúdio de gráficos 2D/3D (link compartilhável) | `web/` para visualização; `math-engine/` para consultas simbólicas |
 | **3** | Laboratório (Taylor, Gradiente 3D, Div/Rot) | Só `web/` |
 | **4** | Tutor IA com *tool calling* no SymPy | `math-engine/` + Gemini |
 | **5** | Corretor "Onde Eu Errei?" (digitado) | `math-engine/` + Gemini |
@@ -40,31 +40,34 @@ Tudo o mais está no [ROADMAP.md](./ROADMAP.md).
 
 ## 3. Stack
 
-A tabela inclui a stack-alvo do MVP. Next.js, MathLive, KaTeX, Zod, FastAPI e SymPy já integram o caminho da calculadora; os outros módulos seguem as fases da seção 13.
+A tabela inclui a stack atual e a stack-alvo do MVP. Next.js, MathLive, KaTeX, Zod, FastAPI e SymPy integram a calculadora; Canvas 2D e o avaliador AST TypeScript já integram o Estúdio. Three.js e React Three Fiber estão instalados para o futuro 3D; Auth, persistência, Gemini e deploy de produção ainda são planejados.
 
 | Camada | Tecnologia | Observação |
 | :--- | :--- | :--- |
 | **Web + API Routes (`web/`)** | Next.js 16 (App Router), React, TypeScript | BFF: o navegador nunca fala direto com o Python. |
-| **UI** | Tailwind CSS + shadcn/ui | Tema escuro, foco em legibilidade de equações. |
+| **UI** | Tailwind CSS + shadcn/ui | Temas claro/escuro, foco em legibilidade de equações e responsividade. |
 | **Matemática na UI** | KaTeX + MathLive | Renderização e entrada visual de LaTeX. |
-| **2D / 3D** | Mafs (ou Canvas) + React Three Fiber | Funções avaliadas no navegador (`mathjs` ou `compute-engine`): sliders fluidos sem round-trip. |
+| **2D** | Canvas 2D HiDPI nativo + AST numérico TypeScript | Reutiliza `latexToExpression`; não instala Mafs, mathjs nem Compute Engine como segundo parser. |
+| **3D (preparação)** | Three.js 0.188 + React Three Fiber 9 | Dependências validadas na 4.1; renderização ainda não iniciada. Carregamento sob demanda previsto; sem Drei nesta etapa. |
 | **Auth** | Auth.js v5 (`next-auth@beta`) + `@auth/prisma-adapter` | Google/GitHub + e-mail/senha, sessão JWT. *(Alternativa para projetos novos: Better Auth.)* |
 | **Validação** | Zod | Inputs das rotas e JSON retornado pelo Gemini. |
 | **Motor matemático (`math-engine/`)** | Python 3.13, FastAPI, SymPy | Microserviço *stateless*: não acessa banco de dados. Versão fixada em `math-engine/.python-version` e no Render (`PYTHON_VERSION`). |
 | **IA** | Gemini API + Vercel AI SDK | Padronizado em `GEMINI_API_KEY` + `GEMINI_MODEL` via `createGoogleGenerativeAI({ apiKey })` em `web/src/lib/ai.ts`. |
 | **Banco** | PostgreSQL (Neon) + Prisma ORM **7** | Ver `web/prisma/schema.prisma` e `web/prisma.config.ts`. Fixar `@7` (não instalar `latest`, que aponta para o RC do v8). |
 | **Driver Adapter** | `@prisma/adapter-neon@7` + `dotenv` | Requer **Node.js 22.12+**; `prisma.config.ts` carrega `.env.local`/`.env` explicitamente. |
-| **Testes** | `pytest` + Node Test Runner + regressões de busca | Matemática, contratos, parser, cliente HTTP, Route Handler e catálogo. Integração real, build e navegador são verificações separadas. |
+| **Testes** | `pytest` + Node Test Runner + regressões de busca | Matemática, contratos, AST numérico, visual 2D, parser, cliente HTTP, Route Handler e catálogo. Integração real, build e navegador são verificações separadas. |
 | **Deploy** | Vercel (`web/`) + Render (`math-engine/`) | Deploy automático por `git push`. Sem Docker, sem Redis, sem CI externo. |
 
 ---
 
 ## 4. Visão Geral
 
-Arquitetura-alvo completa; no estágio atual o fluxo do navegador para o motor via Next.js está implementado. Auth, Gemini, persistência e cotas permanecem planejados.
+Arquitetura-alvo completa; o fluxo do navegador ao motor via Next.js está implementado. O Estúdio 2D também oferece um caminho local de avaliação numérica: MathLive → parser LaTeX → AST/closures TypeScript → amostragem → Canvas. Derivada e integral simbólicas usam o mesmo BFF da calculadora. Auth, Gemini, persistência, cotas e integração 3D permanecem planejados.
 
 ```text
-Navegador (KaTeX · MathLive · R3F · Mafs)
+Navegador (KaTeX · MathLive · Canvas 2D · AST TypeScript)
+  • Visualizações numéricas locais, sem HTTP
+  • R3F reservado para o futuro 3D
                   │ HTTPS
                   ▼
          web/  (Next.js 16 · Vercel)
@@ -84,7 +87,7 @@ Navegador (KaTeX · MathLive · R3F · Mafs)
 
 ## 5. Acesso e Autenticação
 
-**Planejamento:** a calculadora atual é pública, sem sessão e sem cota diária por IP. O controle de concorrência local da API não substitui as cotas ou autenticação previstas aqui.
+**Planejamento:** a calculadora e o Estúdio 2D atuais são públicos, sem sessão e sem cota diária por IP. O controle de concorrência local da API não substitui as cotas ou autenticação previstas aqui.
 
 | Nível | O que pode |
 | :--- | :--- |
@@ -104,7 +107,7 @@ Navegador (KaTeX · MathLive · R3F · Mafs)
 
 ## 6. Estrutura de Pastas
 
-Árvore de referência (inclui arquivos planejados). Os módulos da calculadora e do motor abaixo refletem os caminhos implementados; módulos de IA, autenticação e conteúdo seguem a entrega futura.
+Árvore de referência (inclui arquivos planejados). Os módulos da calculadora, do motor e do Estúdio 2D refletem os caminhos implementados; módulos 3D, IA, autenticação e conteúdo seguem a entrega futura. As páginas internas utilizam o grupo de rotas `(app)` do App Router.
 
 ```text
 DelHess/
@@ -123,27 +126,37 @@ DelHess/
 │   │   ├── app/
 │   │   │   ├── page.tsx              # Landing com mini-demo 3D
 │   │   │   ├── (auth)/               # Login e cadastro
-│   │   │   ├── calculator/
-│   │   │   ├── grapher/              # + [shareSlug]
-│   │   │   ├── lab/                  # taylor, gradient-3d, vector-fields
-│   │   │   ├── tutor/
-│   │   │   ├── checker/
-│   │   │   ├── errors/               # Revisão SM-2
-│   │   │   ├── counterexamples/
-│   │   │   ├── formulas/             # + Cola de Prova (print)
-│   │   │   ├── learn/[slug]/
-│   │   │   ├── dashboard/
+│   │   │   ├── (app)/               # Grupo de rotas internas
+│   │   │   │   ├── calculator/
+│   │   │   │   ├── grapher/page.tsx  # Estúdio 2D; compartilhamento futuro
+│   │   │   │   ├── lab/                  # taylor, gradient-3d, vector-fields
+│   │   │   │   ├── tutor/
+│   │   │   │   ├── checker/
+│   │   │   │   ├── errors/               # Revisão SM-2
+│   │   │   │   ├── counterexamples/
+│   │   │   │   ├── formulas/             # + Cola de Prova (print)
+│   │   │   │   ├── learn/[slug]/
+│   │   │   │   └── dashboard/
 │   │   │   └── api/                  # calc, tutor, checker, graphs, errors, sync, me
-│   │   ├── components/               # math/, calculator/, search/, ui/; visual-2d/ e visual-3d/ planejados
+│   │   ├── components/
+│   │   │   ├── math/                # MathInput, MathViewportShell, MathRender, normalização de colagem e teclado
+│   │   │   ├── calculator/
+│   │   │   ├── search/
+│   │   │   ├── ui/
+│   │   │   ├── visual-2d/           # Viewport, camadas, sampling, Marching Squares, análise cartesiana
+│   │   │   └── visual-3d/           # Planejado
 │   │   └── lib/
 │   │       ├── ai.ts                 # Prompts + tools (SymPy) + cliente Gemini
 │   │       ├── math-engine-client.ts # Cliente HTTP exclusivamente servidor
 │   │       ├── calculator/          # contracts, latex-parser, explicit-operator, integral-editor, vector-display, build-payload, navigation, use-calculator
+│   │       ├── math-eval/           # AST, compiler, numerical
+│   │       ├── visual/              # scene-schema, quality, discontinuity
 │   │       ├── search/              # Catálogo local de conceitos e funcionalidades
 │   │       ├── usage.ts              # Cota diária (AiUsage)
 │   │       ├── schemas.ts            # Schemas de módulos futuros
 │   │       ├── sm2.ts
 │   │       └── prisma.ts             # PrismaClient + PrismaNeon({ connectionString })
+│   ├── scripts/                    # calculator-tests, math-eval-tests, visual-2d-tests, api-tests, busca
 │   └── package.json
 │
 ├── math-engine/                      # Microserviço Python stateless (só SymPy)
@@ -190,7 +203,7 @@ Completa em `web/prisma/schema.prisma`. São **11 modelos**:
 
 ## 8. Fluxos
 
-1. **Calculadora (implementada):** MathLive → `extractExplicitOperator` (quando aplicável) → `latexToExpression` → `buildPayload` → `POST /api/calc/[operation]` → Zod → `math-engine-client` → `POST /calc/{operation}` com `X-API-Key` → parser AST e worker → SymPy → contrato JSON validado → KaTeX. A hook `useCalculator` mantém loading/erro/resultado, cancela requisições anteriores e descarta respostas obsoletas.
+1. **Calculadora (implementada):** MathLive (incluindo normalização de colagem e teclado) → `extractExplicitOperator` (quando aplicável) → `latexToExpression` → `buildPayload` → `POST /api/calc/[operation]` → Zod → `math-engine-client` → `POST /calc/{operation}` com `X-API-Key` → parser AST e worker → SymPy → contrato JSON validado → KaTeX. A hook `useCalculator` mantém loading/erro/resultado, cancela requisições anteriores e descarta respostas obsoletas.
 2. **Passos (planejado):** o SymPy não entrega passos prontos para tudo. Estratégia:
    - Derivadas: regras próprias em `steps/` (produto, quociente, cadeia).
    - Integrais: `manualintegrate.integral_steps` + `apart`.
@@ -200,6 +213,8 @@ Completa em `web/prisma/schema.prisma`. São **11 modelos**:
 4. **Corretor:** o aluno cola os passos em LaTeX → `step_checker` encontra a primeira linha onde a equivalência quebra → Gemini escreve uma dica → só depois libera a solução → cria um `ErrorCard`.
 5. **Revisão SM-2:** `GET /api/errors` devolve cards com `nextReviewAt <= now()`; a nota (0–5) grava `ReviewLog` e recalcula `easeFactor`/`intervalDays`.
 6. **Cola de Prova:** página com `@media print` (A4, duas colunas, fundo branco) + botão que chama `window.print()`.
+7. **Estúdio 2D (implementado):** MathInput → normalização específica da camada → `latexToExpression` → AST ASCII numérico → closures com escopo de parâmetros → sampling/Marching Squares → Canvas 2D. Pan, zoom, sliders e análises visuais não disparam chamadas de cálculo.
+8. **Análise cartesiana (implementada na 4.3c):** derivada de primeira ordem e tangente estimadas por diferenças finitas, região assinada por amostragem; botões distintos chamam `/api/calc/diff` ou `/api/calc/integrate` para os resultados simbólicos. Alterar a expressão, os parâmetros relevantes ou os limites invalida resultados anteriores e cancela a requisição associada.
 
 ---
 
@@ -222,7 +237,7 @@ Completa em `web/prisma/schema.prisma`. São **11 modelos**:
 - `POST /verify/{equivalence,steps}`
 - `GET /health`
 
-As rotas de cálculo e verificação declaram `X-API-Key` como `APIKeyHeader` no OpenAPI; `/health` é público. Resultados usam `exact`, `numeric`, `unknown`, `does_not_exist`, `divergent` ou `error`; erros de entrada são HTTP 422, operação inexistente 404 e falha interna 500. O motor desenvolvido na Fase 2 é chamado pela calculadora web desde a Fase 3. O navegador chama apenas o Route Handler do Next.js, sem acesso à credencial. Os endpoints de verificação existem no motor, mas ainda não são integrados a um corretor web.
+As rotas de cálculo e verificação declaram `X-API-Key` como `APIKeyHeader` no OpenAPI; `/health` é público. Resultados usam `exact`, `numeric`, `unknown`, `does_not_exist`, `divergent` ou `error`; erros de entrada são HTTP 422, operação inexistente 404 e falha interna 500. O motor desenvolvido na Fase 2 é chamado pela calculadora web desde a Fase 3 e pelos cálculos simbólicos da análise cartesiana desde a 4.3c. Não foi necessário criar novos endpoints para a 4.3c; a análise ampliada da 4.3d ainda requer planejamento de contratos. O navegador chama apenas o Route Handler do Next.js, sem acesso à credencial. Os endpoints de verificação existem no motor, mas ainda não são integrados a um corretor web.
 
 ---
 
@@ -231,6 +246,7 @@ As rotas de cálculo e verificação declaram `X-API-Key` como `APIKeyHeader` no
 - **Parser seguro:** gramática ASCII implementada sobre AST do Python, sem `eval`, `exec`, `sympify` ou `parse_expr`. O processo principal valida apenas estrutura, símbolos, aridade de funções, tamanho, profundidade, nós e expoentes; construção SymPy e cálculo acontecem no worker isolado.
 - **Timeout e capacidade:** workers `multiprocessing` com contexto `spawn` (Windows), pipe consumido antes de aguardar a saída, prazo rígido, encerramento e limpeza do processo. Concorrência, tamanho da expressão, custo do AST e tamanho serializado têm limites configuráveis com tetos internos.
 - **Equivalência:** resultado trivalente `true`/`false`/`null`, sem amostragem como prova. A política padrão compara funções nos domínios naturais reais; restrições de divisão, raiz, logaritmo e funções inversas são extraídas da AST antes das simplificações automáticas. Domínios multivariáveis não demonstráveis retornam inconclusivo.
+- **Visualização numérica segura:** o AST TypeScript converte o subconjunto ASCII validado em closures, sem `eval` ou `new Function`. Limites de expressão/nós/profundidade, budgets de amostragem e detecção conservadora de lacunas reduzem custo e artefatos; não há garantia de detectar todas as singularidades ou zeros.
 - **Resultados simbólicos:** serialização distingue escalares, vetores e matrizes (`result_type`, `shape`); aproximação só é preenchida para escalar real finito. Integrais indefinidas exibem `+ C`, mantendo a primitiva em `sympy_expr`.
 - **Cota diária (`AiUsage`, planejada)** por usuário/IP em tutor, corretor e cálculo, protegendo os serviços na demo aberta. O limite de concorrência atual não é rate limiting distribuído.
 - **Segredos só no servidor:** o FastAPI requer `X-API-Key` para cálculo e verificação. O cliente web usa um módulo `server-only` para enviá-la. A chave não é uma restrição de origem na rede; o acesso à infraestrutura deve ser avaliado antes do deploy.
@@ -252,7 +268,7 @@ Planejamento de produção; não houve validação de deploy nesta subfase.
 
 ## 12. Variáveis de Ambiente
 
-Para a calculadora local, apenas `MATH_ENGINE_URL` e `MATH_ENGINE_API_KEY` são necessárias no servidor Next.js; a mesma chave deve estar no ambiente do Python. Banco, OAuth e IA são configurações reservadas aos módulos futuros. A chave é um segredo compartilhado entre os dois serviços, definido pelo desenvolvedor — não é uma chave Gemini nem exige cadastro em serviço externo.
+Para a calculadora local e os cálculos simbólicos do Estúdio 2D, apenas `MATH_ENGINE_URL` e `MATH_ENGINE_API_KEY` são necessárias no servidor Next.js; a mesma chave deve estar no ambiente do Python. O traçado 2D e as análises numéricas funcionam sem esse backend; os botões de cálculo simbólico exigem a configuração e o motor em execução. Banco, OAuth e IA são configurações reservadas aos módulos futuros. A chave é um segredo compartilhado entre os dois serviços, definido pelo desenvolvedor — não é uma chave Gemini nem exige cadastro em serviço externo.
 
 **Configuração mínima local:**
 
@@ -304,11 +320,11 @@ MAX_RESULT_BYTES=262144
 
 ## 13. Roadmap de Construção do MVP
 
-1. **Fase 0 — Fundação (concluída):** repositório, Neon + Prisma 7 (`prisma.config.ts` + `@prisma/adapter-neon@7`), Auth.js, configuração e infraestrutura inicial dos serviços.
+1. **Fase 0 — Fundação (concluída):** repositório, configuração inicial e preparação da infraestrutura; Prisma 7 e schema de referência. Conexão de produção, Auth.js e persistência continuam planejados.
 2. **Fase 1 — Interface (concluída):** identidade visual, responsividade, navegação, componentes matemáticos e interfaces demonstrativas do MVP. Previews não representam funcionalidades conectadas ou implementadas no backend.
 3. **Fase 2 — Motor matemático independente (concluída):** FastAPI + SymPy, schemas, parser AST seguro, solvers, isolamento com timeout, classificação de resultados, verificação conservadora de domínios e testes. Não inclui integração da calculadora web.
-4. **Fase 3 — Calculadora integrada (escopo funcional básico concluído):** parser LaTeX, contratos, comunicação, cinco categorias, interface, busca e documentação implementados; testes manuais e regressões de cálculo aprovados. O build final de produção e o registro Git ainda devem ser confirmados no ambiente local. Histórico, permalink de cálculo, exportação LaTeX/SymPy, derivação implícita e passos verificáveis permanecem pendências registradas, sem antecipar sua conclusão.
-5. **Fase 4 — Visual:** Estúdio de gráficos 2D/3D, permalinks e os três laboratórios, com avaliação client-side onde previsto.
+4. **Fase 3 — Calculadora integrada (escopo funcional básico concluído):** parser LaTeX, contratos, comunicação, cinco categorias, interface, busca e documentação implementados; testes manuais e regressões de cálculo aprovados. O registro da Fase 3 foi confirmado pelo desenvolvedor; o build de produção ainda não foi registrado. Histórico, permalink de cálculo, exportação LaTeX/SymPy, derivação implícita e passos verificáveis permanecem pendências registradas, sem antecipar sua conclusão.
+5. **Fase 4 — Visual (em andamento):** 4.1 (AST/contratos), 4.2 (Canvas 2D), 4.3a (camadas/sliders), 4.3b (cinco tipos de curva) e 4.3c (análises diferenciais/integrais e entrada matemática) validadas funcionalmente. Próxima: 4.3d (análise ampliada de funções); depois 4.4 (3D), 4.5 (campos vetoriais), 4.6 (laboratórios), 4.7 (integração/permalinks/busca), 4.8 (performance/acessibilidade) e 4.9 (validação final). Veja o [ROADMAP.md](./ROADMAP.md) para os critérios.
 6. **Fase 5 — IA verificada:** Tutor Gemini com *tool calling* para o motor, selos ✅/💬 e cota diária.
 7. **Fase 6 — Corretor + Caderno de Erros:** `step_checker`, dicas, persistência e revisão SM-2.
 8. **Fase 7 — Acabamento do MVP:** Pegadinhas, Formulário + Cola de Prova, Dashboard, 5–8 aulas, README com GIFs e demo no ar.
@@ -323,6 +339,8 @@ Depois do MVP, siga o [ROADMAP.md](./ROADMAP.md).
 | :--- | :--- |
 | Passo a passo do SymPy é limitado | Cobrir por regra o que dá; fallback rotulado **💬** |
 | Equivalência indecidível ou domínio não demonstrado | Prova simbólica e comparação conservadora dos domínios naturais → `unknown`; sem amostragem numérica como prova |
+| Amostragem gráfica pode perder polos, raízes ou oscilações estreitas | Budgets adaptativos, separação de segmentos, testes de resíduos e rótulo numérico; não inferir prova da aparência do gráfico |
+| Cena de análise complexa / resposta obsoleta | AST limitado, até 8 camadas e 6 sliders; cálculos HTTP sob demanda e cancelamento ao alterar o payload |
 | Cold start do Render | Mensagem na UI + ping opcional |
 | Custo da IA em demo aberta | Cota diária (`AiUsage`) + limite de tamanho de entrada |
 | Escopo crescer demais | Tudo novo vai para o `ROADMAP.md`, não para o MVP |
@@ -334,7 +352,9 @@ Depois do MVP, siga o [ROADMAP.md](./ROADMAP.md).
 | Para adicionar... | Você mexe em... |
 | :--- | :--- |
 | Novo tipo de cálculo | `math-engine/app/solvers/`, contratos em `web/src/lib/calculator/`, allowlist do Route Handler e interface |
-| Nova simulação | Pasta nova em `web/src/app/lab/` (sem mexer no Python) |
+| Novo tipo de camada 2D | `visual-2d/studio-state.ts`, sampler específico, viewport e `lib/visual/scene-schema.ts` |
+| Nova análise gráfica | Módulo numérico isolado, painel/overlays; se simbólica, contrato e solver explícitos no motor |
+| Nova simulação | Pasta de rota de laboratório em `web/src/app/`, reaproveitando avaliador e viewport; sem mexer no Python quando exclusivamente numérica |
 | Nova aula / fórmula / pegadinha | Arquivo em `web/content/` |
 | Nova tabela (ex.: simulados) | Novo model em `web/prisma/schema.prisma` + `prisma migrate` |
 | Nova checagem da IA | Nova tool em `web/src/lib/ai.ts` apontando para `/verify/*` |
@@ -359,7 +379,7 @@ A pesquisa é um recurso local e determinístico da interface, independente de I
 
 O mecanismo percorre etapas determinísticas: nome canônico exato, alias exato, prefixo para autocomplete, combinação de palavras relevantes e, por último, tolerância conservadora a erros com Fuse.js sobre o catálogo de conceitos. O Fuse é auxiliar e não indexa descrições genéricas de funcionalidades; há fallback separado sobre títulos quando nenhum conceito corresponde. Uma correspondência precisa de conceito é expandida apenas aos subconceitos relacionados na hierarquia, e os resultados vêm exclusivamente de funcionalidades associadas a esses IDs; a lista não é preenchida com conceitos alheios. Quando não há correspondência confiável, a pesquisa retorna estado vazio. Normalização ignora capitalização, acentos e espaços excedentes.
 
-A interface agrupa resultados por módulo e sempre exibe a disponibilidade. Destinos são declarados com rota e parâmetros tipados e devem apontar somente para rotas existentes. Operações implementadas da calculadora são `available` e usam destinos `/calculator?tool=<id>` definidos em `calculator/navigation.ts`. O identificador seleciona uma operação/modalidade permitida; entradas inválidas retornam à calculadora padrão, sem interpretar LaTeX da URL. O estado dos cálculos atuais não é persistido pela busca. Os demais módulos continuam com estados de preview ou planejado, sem simular operação nem criar links quebrados. Novos conceitos e funcionalidades entram nos registros modulares e se conectam por IDs, sem alterações no mecanismo central. Testes de regressão cobrem relevância, exclusão de falsos positivos, aliases, acentos, typos, estados e destinos.
+A interface agrupa resultados por módulo e sempre exibe a disponibilidade. Destinos são declarados com rota e parâmetros tipados e devem apontar somente para rotas existentes. Operações implementadas da calculadora são `available` e usam destinos `/calculator?tool=<id>` definidos em `calculator/navigation.ts`. O identificador seleciona uma operação/modalidade permitida; entradas inválidas retornam à calculadora padrão, sem interpretar LaTeX da URL. O estado dos cálculos atuais não é persistido pela busca. Os estados de busca do Estúdio ainda não foram sincronizados com todas as capacidades 4.1–4.3c: essa atualização pertence à 4.7. Os demais módulos continuam com estados de preview ou planejado, sem simular operação nem criar links quebrados. Novos conceitos e funcionalidades entram nos registros modulares e se conectam por IDs, sem alterações no mecanismo central. Testes de regressão cobrem relevância, exclusão de falsos positivos, aliases, acentos, typos, estados e destinos.
 
 A mesma experiência é usada no Hero e na área interna. A pesquisa global abre por botão e por Ctrl+K/Cmd+K; o atalho não intercepta edição em inputs, áreas de texto, conteúdo editável ou MathLive. O diálogo mantém foco modal e suporte a setas, Enter e Esc. Novos registros são adicionados aos módulos do catálogo sem alterar o mecanismo de pesquisa.
 
@@ -372,6 +392,9 @@ A mesma experiência é usada no Hero e na área interna. A pesquisa global abre
 
 | Arquivo | Responsabilidade |
 | :--- | :--- |
+| `web/src/components/math/MathInput.tsx` | Editor MathLive compartilhado, colagem e teclado físico/virtual |
+| `web/src/components/math/normalize-math-paste.ts` | Conversão de notações textuais comuns em LaTeX para inserção no editor |
+| `web/src/components/math/math-power-key.ts` | Reconhecimento do circunflexo e decisão de suprimir evento duplicado |
 | `web/src/components/calculator/CalculatorPreview.tsx` | Parâmetros por operação, MathLive, seletores, responsividade, estado visual e renderização KaTeX |
 | `web/src/lib/calculator/latex-parser.ts` | Tokenização e precedência; converte subconjunto de LaTeX para ASCII sem simplificar expressões |
 | `web/src/lib/calculator/explicit-operator.ts` | Reconhece notação explícita de derivadas, limites e integrais simples, duplas e triplas iteradas |
@@ -385,6 +408,8 @@ A mesma experiência é usada no Hero e na área interna. A pesquisa global abre
 | `web/src/lib/calculator/navigation.ts` | Presets de navegação por categoria/modalidade (sem expressão arbitrária na URL) |
 
 ### 18.2 Entrada matemática
+
+A entrada compartilhada também normaliza a colagem de ASCII/Unicode/LaTeX: potências `x^2`, `x²`, `x**2`, multiplicação por ponto, divisão, módulo e funções de texto simples. No teclado físico, o circunflexo literal e a combinação de tecla morta ABNT2 reconhecida acionam o comando nativo `moveToSuperscript`. A captura de eventos distingue entrada real de eventos sintéticos e suprime a duplicação próxima de um keydown tratado, evitando expoentes sem base como `x^{^2}`. Não se modifica o parser para aceitar essa sintaxe inválida. A correção foi testada manualmente no teclado Windows do desenvolvedor; outros layouts/IME ainda exigem verificação na fase de acessibilidade.
 
 O frontend suporta frações, potências, multiplicação implícita e explícita, agrupamentos, sinais, raiz quadrada, valor absoluto, funções trigonométricas/inversas/hiperbólicas, logaritmos e algumas constantes (pi, e, infinito), decimais e tuplas planas de 2–3 componentes. A vírgula decimal é aceita no nível superior; dentro de parênteses ela separa componentes. A gramática ASCII do motor e o subconjunto LaTeX do frontend são contratos distintos: não se assume suporte integral a todos os comandos do MathLive.
 
@@ -407,7 +432,7 @@ Operações de campo vetorial continuam estruturadas por campos. Integrais de co
 Estados do motor:
 
 - `exact`: valor simbólico determinado (pode ser infinito); em séries, verificar a informação de truncamento/resto.
-- `numeric`: previsto no contrato; sem fallback numérico implementado.
+- `numeric`: previsto no contrato do motor; sem fallback numérico implementado nele. A avaliação visual local é independente desse estado.
 - `does_not_exist`: limite comprovadamente inexistente.
 - `divergent`: integral divergente.
 - `unknown`: resultado matemático inconclusivo.
@@ -426,6 +451,75 @@ A UI apresenta `result_latex`, aproximações fornecidas para escalares reais fi
 
 ### 18.5 Validação e limites da entrega
 
-A calculadora conectada foi validada manualmente pelo desenvolvedor nas cinco categorias, nos atalhos de pesquisa, na interface e nos casos de erro. O motor independente passou anteriormente por 48 testes Python; não foi alterado nos ajustes finais da Fase 3. Após as correções finais, 75 testes de lógica (parser, payloads, atalhos de integral e formas de vetor) passaram no ambiente de revisão sem as dependências completas do Next.js. Isso não substitui a suíte completa, os testes de contrato/API, o lint, o typecheck ou o build de produção no repositório local. O resultado do build final ainda precisa ser registrado.
+A calculadora conectada foi validada manualmente pelo desenvolvedor nas cinco categorias, nos atalhos de pesquisa, na interface e nos casos de erro. O motor independente passou anteriormente por 48 testes Python; não foi alterado nos ajustes finais da Fase 3. Após as correções finais da Fase 3, 75 testes de lógica passaram no ambiente de revisão. Na 4.3b, a suíte agregada passou 141 casos, incluindo 80 unitários e 11 de API (ver seção 19). O build de produção ainda precisa ser registrado; a última correção do teclado exige confirmação técnica agregada local.
 
 O encerramento funcional da Fase 3 é limitado à calculadora básica integrada. Permalink completo, histórico, exportação LaTeX/SymPy, passos verificáveis e derivação implícita permanecem expressamente registrados no [ROADMAP.md](./ROADMAP.md). Não há fallback numérico, geração de passos ou integração do Corretor neste estágio.
+
+
+---
+
+## 19. Estúdio 2D — arquitetura e limites da Fase 4 (até 4.3c)
+
+### 19.1 Organização dos módulos
+
+| Arquivo / módulo | Responsabilidade |
+| :--- | :--- |
+| `web/src/app/(app)/grapher/page.tsx` | Rota do Estúdio, títulos e integração com o editor |
+| `web/src/lib/math-eval/ast.ts` | Gramática ASCII → AST tipado, listas permitidas e limites |
+| `web/src/lib/math-eval/compiler.ts` | Reutiliza o parser LaTeX e compila AST em closures escalares/vetoriais |
+| `web/src/lib/math-eval/numerical.ts` | Derivadas, gradientes, divergentes e rotacional 2D aproximados por diferenças finitas; não equivale a um solver |
+| `web/src/lib/visual/scene-schema.ts` | Contratos Zod de cenas versionadas, camadas e sliders; codificação/decodificação de parâmetro base64url |
+| `web/src/lib/visual/quality.ts` | Orçamentos low/medium/high e sugestões por dispositivo |
+| `web/src/lib/visual/discontinuity.ts` | Heurísticas para segmentos descontínuos e triângulos inválidos |
+| `web/src/components/visual-2d/Grapher2DPreview.tsx` | Estado do Estúdio, camadas, estilos, presets, sliders e composição de overlays |
+| `web/src/components/visual-2d/Canvas2DViewport.tsx` | Renderização e interação Canvas 2D, curve sampling, grade, inspetor e overlays |
+| `web/src/components/visual-2d/viewport-math.ts` | Transformações mundo ↔ pixels, proporção, pan, zoom ancorado e escalas 1–2–5 |
+| `web/src/components/visual-2d/studio-state.ts` | Tipos de camadas e parâmetros, compilação/cache, detecção de variáveis livres e inspeção |
+| `web/src/components/visual-2d/normalize-cartesian.ts` | Normalização de expressões e atribuições cartesianas |
+| `web/src/components/visual-2d/sampling.ts` | Amostragem de cartesianas, paramétricas e polares, separação de segmentos |
+| `web/src/components/visual-2d/marching-squares.ts` | Curvas de nível e equações implícitas por Marching Squares, com verificações de resíduos |
+| `web/src/components/visual-2d/LayerKindSelect.tsx` | Seletor de tipo de camada personalizado |
+| `web/src/components/visual-2d/GraphConstantInput.tsx` e `graph-constants.ts` | Leitura de intervalos, níveis e constantes reais; preservação do último valor válido no campo |
+| `web/src/components/visual-2d/CartesianAnalysisPanel.tsx` | Painel recolhível, controles de análise, fetch sob demanda e apresentação dos estados simbólicos |
+| `web/src/components/visual-2d/cartesian-analysis.ts` | Payloads, constantes simbólicas, estimativa de derivada/tangente e geometria de preenchimento |
+| `web/src/components/math/MathViewportShell.tsx` | Shell responsivo: painel lateral em telas largas e parâmetros em painel móvel; expansão reservada ao desktop |
+
+### 19.2 Avaliação numérica e renderização
+
+O frontend reaproveita `latexToExpression` para produzir ASCII, validado por AST TypeScript com até 500 caracteres, 120 nós e profundidade 32. O compilador gera closures puras que recebem `EvalScope`; símbolos de parâmetros usam os valores dos sliders. Não há execução dinâmica de código nem segundo conversor LaTeX independente. A paridade com SymPy é testada em exemplos, não prometida para toda expressão (pontos singulares, domínio real e precisão de ponto flutuante podem divergir).
+
+O viewport ajusta o canvas via ResizeObserver e DPR limitado, mantém proporção matemática 1:1 e desenha sob demanda por requestAnimationFrame. A grade usa espaçamento adaptativo 1–2–5. Pan, wheel/pinch-to-zoom e navegação por teclado alteram a câmera local; os temas são observados e atualizados. Os orçamentos low/medium/high variam conforme resolução, dispositivo e movimento reduzido. A amostragem cartesiana separa valores não finitos e saltos; paramétricas/polares são refinadas dentro de um orçamento limitado; Marching Squares aproxima níveis e zeros implícitos. Nenhum desses métodos é prova de domínio ou continuidade, e funções muito oscilatórias ou polos estreitos podem escapar da resolução disponível.
+
+### 19.3 Camadas, variáveis e cena
+
+- **Cartesiana:** expressão em x, aceita também atribuições explícitas suportadas.
+- **Paramétrica:** x(t), y(t), intervalo finito e ordenado de t.
+- **Polar:** r(θ), intervalo angular finito e ordenado em radianos; raio negativo preservado.
+- **Curvas de nível:** expressão F(x,y), lista de até 16 constantes reais; ponto e vírgula permite vírgula decimal sem ambiguidade.
+- **Implícita:** equação em x/y convertida em diferença igual a zero, sem confundir um polo com raiz somente por mudança de sinal.
+
+O estado React permite até 8 camadas e 6 parâmetros compartilhados; nomes e cores são atribuídos, tipo/estilo configurável, visibilidade e duplicação são independentes. O inspetor mostra aproximações das coordenadas da curva, não resultados exatos.
+
+`GraphScene` possui versão 1, modos G2D/G3D/VECTOR e limite de 4096 caracteres para o parâmetro serializado. A infraestrutura de validação e de encode/decode existe, mas o fluxo de copiar/abrir permalink não está conectado à interface. O estado das análises 4.3c está na camada cartesiana local; ainda não faz parte do schema de cena. Antes da 4.7, não anunciar persistência nem compartilhar análise como se a serialização completa existisse.
+
+### 19.4 Análise cartesiana: duas fontes de resultado
+
+| Recurso | Origem e contrato |
+| :--- | :--- |
+| Derivada visual | Estimativa da primeira derivada por diferenças finitas e comparação de inclinações unilaterais; pontos não confiáveis são descartados |
+| Tangente | Ponto x₀, valor f(x₀) e inclinação finita aproximados; reta e marcador locais |
+| Região de integral | Amostragem adaptativa limitada, preenchimento por sinal e recorte ao viewport; lacunas detectadas impedem o preenchimento |
+| Derivada simbólica | POST `/api/calc/diff`, expressão ASCII, variável x, ordem 1 |
+| Integral simbólica | POST `/api/calc/integrate`, expressão ASCII, variável x, limites ASCII `point_a` e `point_b` |
+
+As três análises podem coexistir na mesma camada cartesiana. Os overlays não consomem vagas de camadas. Ocultar a camada oculta os traçados auxiliares. Os controles de intervalo preservam a entrada simbólica (por exemplo, π/2) ao consultar o backend; sliders substituem variáveis por seus valores numéricos atuais. Portanto, o resultado simbólico corresponde ao payload efetivamente enviado, não a um parâmetro simbólico livre ou à precisão ideal de um valor de slider. A orientação dos limites é preservada, inclusive a > b. O preenchimento mostra regiões acima/abaixo do eixo e não calcula uma área absoluta nem garante convergência da integral. Não existe fallback numérico do FastAPI.
+
+A requisição ocorre somente pelo botão correspondente. `CartesianAnalysisPanel` valida a resposta com o schema existente e usa cancelamento por AbortController; a identidade do componente é associada ao payload, invalidando resultados quando ele muda. Nenhuma chave do motor é enviada ao navegador. O backend e os contratos HTTP anteriores foram preservados.
+
+### 19.5 Validação e continuidade
+
+A suíte agregada de 4.3b foi executada no ambiente local: 80 unitários, 9 do avaliador, 16 do visual 2D, 11 API e 25 regressões da busca (141 casos), com lint e typecheck aprovados conforme registro. Após os ajustes de 4.3c (análise, colagem, teclado), a suíte visual possui 29 casos aprovados em execução adaptada no ambiente de revisão; o desenvolvedor confirmou testes manuais dos resultados e do teclado físico. A execução adaptada não equivale à suíte agregada no repositório local, à integração completa ou ao build Next.js. Registrar a última execução local e build durante a validação técnica correspondente. Backend SymPy permanece como validado na Fase 2 (48 testes).
+
+A 4.3d deve complementar a análise cartesiana de forma modular. Raízes, interseções, extremos, monotonicidade, inflexão, concavidade, domínio, continuidade e assíntotas ainda não constituem recursos de análise entregues. Podem demandar contratos e solvers simbólicos novos, que precisam declarar domínio/intervalo, estados inconclusivos e limites de custo. Candidatos numéricos devem ser identificados como aproximações; não usar o gráfico para afirmar prova ou ausência de outras soluções. Priorizar a manutenção do painel compacto, testes de regressão e compatibilidade com os estados já existentes.
+
+Não iniciar 3D, vetores, laboratórios ou permalinks antes das respectivas subfases. A próxima execução deve começar pela 4.3d registrada no roadmap.

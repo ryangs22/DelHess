@@ -8,7 +8,7 @@ O MVP (ver [ARCHITECTURE.md](./ARCHITECTURE.md)) é propositalmente enxuto. Este
 
 ## Sequência de desenvolvimento do MVP
 
-Esta sequência sincroniza o roadmap com a execução atual. As fases 0, 1 e 2 estão concluídas; a Fase 3 teve seu escopo funcional básico validado e encerra a entrega da calculadora conectada. A próxima fase é a Fase 4 — Visual. O build final e o registro Git precisam ser confirmados no ambiente local; as demais funcionalidades planejadas e as pendências do escopo original continuam registradas abaixo.
+Esta sequência sincroniza o roadmap com a execução atual. As fases 0, 1 e 2 estão concluídas; a Fase 3 teve seu escopo funcional básico validado e encerra a entrega da calculadora conectada. A Fase 4 — Visual está em andamento: 4.1, 4.2 e 4.3a–4.3c foram implementadas e validadas funcionalmente. A próxima etapa é a 4.3d. O build final de produção e o resultado técnico agregado após o último ajuste ainda precisam ser registrados; as pendências do escopo original continuam abaixo.
 
 | Fase | Escopo | Estado |
 | :--- | :--- | :--- |
@@ -16,7 +16,7 @@ Esta sequência sincroniza o roadmap com a execução atual. As fases 0, 1 e 2 e
 | **1 — Interface** | Identidade visual, responsividade, navegação, componentes matemáticos e interfaces demonstrativas | Concluída; previews não são funcionalidades conectadas |
 | **2 — Motor matemático** | Serviço independente FastAPI + SymPy, parser, solvers, segurança e testes | Concluída |
 | **3 — Calculadora integrada** | Integração do frontend com o motor e apresentação de resultados; passos e histórico adiados | Escopo funcional básico concluído; build final a confirmar |
-| **4 — Visual** | Estúdio 2D/3D, permalinks e laboratórios | Próxima fase; não iniciada |
+| **4 — Visual** | Estúdio 2D/3D, permalinks e laboratórios | Em andamento; 4.1–4.3c validadas funcionalmente, 4.3d próxima |
 | **5 — IA verificada** | Tutor Gemini com ferramentas simbólicas e cota diária | Planejada |
 | **6 — Corretor + Caderno de Erros** | Verificação de passos, dicas e SM-2 | Planejada |
 | **7 — Acabamento** | Pegadinhas, formulário, dashboard, aulas e demo | Planejada |
@@ -30,13 +30,13 @@ Esta sequência sincroniza o roadmap com a execução atual. As fases 0, 1 e 2 e
 | **3.3 — Operações matemáticas** | Derivadas, limites, integrais múltiplas, séries e cálculo vetorial | Implementada |
 | **3.4 — Interface e experiência** | Campos, labels, foco, estados, MathLive e apresentação dos resultados | Implementada; revisão visual local aprovada pelo desenvolvedor |
 | **3.5 — Documentação** | README, arquitetura, roadmap, configuração e busca global | Implementada; documentação consolidada e presets validados |
-| **3.6 — Validação final** | Regressões, navegador, integração real, build e registro Git | Validação funcional aprovada; build final e commit/push a confirmar |
+| **3.6 — Validação final** | Regressões, navegador, integração real, build e registro Git | Validação funcional aprovada; build de produção não registrado |
 
 A validação funcional da calculadora foi aprovada pelo desenvolvedor, inclusive integrais múltiplas, atalhos vazios, formas de vetor e erros de entrada. O ambiente de revisão executou 75 testes de lógica com sucesso após os últimos ajustes. A busca marca como disponíveis as operações efetivamente conectadas; isso não equivale à existência de uma demonstração didática, nem à conclusão de todo o MVP.
 
 ### Pendências do escopo original da calculadora
 
-As seguintes capacidades não constam como implementadas na versão atual. Foram mantidas como pendências explícitas do escopo original, sem bloquear a transição para a Fase 4 após a validação técnica final da calculadora básica. A etapa exata de entrega desses itens ainda deve ser planejada; este registro não amplia nem antecipa a Fase 4.
+As seguintes capacidades não constam como implementadas na versão atual. Foram mantidas como pendências explícitas do escopo original, sem bloquear a transição para a Fase 4 após a validação funcional da calculadora básica. A etapa exata de entrega desses itens ainda deve ser planejada; este registro não amplia o escopo da Fase 4.
 
 - [ ] Permalink que reproduza expressão e parâmetros (os links de busca abrem somente presets).
 - [ ] Histórico recente local e futura sincronização/persistência.
@@ -46,14 +46,56 @@ As seguintes capacidades não constam como implementadas na versão atual. Foram
 
 ### Checklist da validação 3.6
 
-- [ ] Registrar os resultados finais de `npm test`, `npm run lint`, `npm run typecheck` e `npm run build` no repositório local. Os testes de lógica executados isoladamente passaram (75/75).
+- [ ] Preservar o registro histórico da validação 3.6; os testes de lógica executados isoladamente passaram (75/75). O desenvolvedor confirmou a validação funcional da Fase 3; o build final e o registro agregado da versão atual ficam na validação da Fase 4.
 - [x] Testar o motor independente com pytest e compileall no ambiente Python 3.13 (48 testes aprovados na Fase 2; backend preservado nos ajustes finais da Fase 3).
 - [x] Validar os cinco grupos de operações com Next.js e FastAPI ativos; incluir Hessiana, divergente, rotacional, integral múltipla, limite inexistente, integral divergente e expressão inválida.
 - [x] Conferir a pesquisa e os presets de navegação, destinos desconhecidos e estados dos módulos futuros.
 - [x] Conferir responsividade, temas, teclado matemático, controles, erros e sequência de interações no navegador, conforme testes manuais do desenvolvedor.
 - [x] Documentar resultados, limitações e pendências do escopo original da calculadora básica.
 - [x] Documentar a configuração local de `MATH_ENGINE_URL` e `MATH_ENGINE_API_KEY`, sem versionar credenciais.
-- [ ] Revisar diff, garantir ausência de segredos e executar commit/push.
+- [x] Fase 3 registrada no Git conforme confirmação do desenvolvedor; manter revisão de diff e segredos antes de novos commits.
+
+### Subetapas da Fase 4 — Visual
+
+| Subetapa | Escopo | Estado |
+| :--- | :--- | :--- |
+| **4.1 — Base matemática e visual** | AST numérico seguro, contratos de cena, budgets de renderização, instalação Three.js/R3F | Concluída |
+| **4.2 — Motor 2D** | Canvas HiDPI, grade, eixos, proporção 1:1, pan, zoom, gestos, temas e layout responsivo | Concluída |
+| **4.3a — Camadas e parâmetros** | Até 8 camadas, 6 parâmetros dinâmicos, estilos, inspetor de pontos | Concluída |
+| **4.3b — Tipos de curvas** | Cartesianas, paramétricas, polares, curvas de nível e implícitas; constantes, Marching Squares e tratamento de lacunas | Concluída |
+| **4.3c — Análise diferencial e integral** | Derivada, tangente, integral assinada, resultados simbólicos, colagem e circunflexo físico | Validada funcionalmente pelo desenvolvedor |
+| **4.3d — Análise de funções** | Raízes, interseções, pontos críticos, extremos, monotonicidade, inflexões, concavidade, domínio, continuidade e assíntotas | **Próxima; não iniciada** |
+| **4.4 — Motor 3D** | Superfícies, curvas e interação de câmera; plano tangente 3D | Planejada |
+| **4.5 — Campos vetoriais** | Visualização 2D/3D de campos e grandezas vetoriais | Planejada |
+| **4.6 — Laboratórios** | Taylor, Gradiente + Plano Tangente 3D, Divergente/Rotacional | Planejada |
+| **4.7 — Integração** | Permalinks, estado de cena, busca global e navegação | Planejada |
+| **4.8 — Performance e acessibilidade** | Orçamentos, dispositivos móveis, teclado, contraste e regressões | Planejada |
+| **4.9 — Validação final** | Integração, regressões, build, navegador e documentação | Planejada |
+
+A subdivisão 4.3a–4.3d detalha a entrega do Estúdio 2D, sem modificar a ordem das demais subfases.
+
+#### Entrega validada até 4.3c
+
+- [x] Traçado coexistente dos cinco tipos 2D, com configuração de cores e estilos, intervalos, níveis e sliders.
+- [x] Pan, zoom, inspeção de coordenadas e layout responsivo; expansão restrita ao desktop.
+- [x] Campos de constantes com validação de valores reais e finitos; seletor de tipo personalizado.
+- [x] Derivada aproximada, reta tangente de inclinação finita e preenchimento de integral assinada (acima/abaixo do eixo), exclusivamente para camadas cartesianas.
+- [x] Consultas simbólicas de derivada e integral pelos endpoints existentes, com invalidação de resultado após alterações.
+- [x] Colagem normalizada de potências, funções, multiplicação, divisão e módulo; teclado físico ABNT2 com navegação nativa de expoente e supressão de dupla entrada.
+- [x] Validação manual dos cálculos e interações reportada pelo desenvolvedor. Na 4.3b, a suíte agregada passou 141 casos (80 unitários, 9 avaliador, 16 visual, 11 API, 25 busca); a suíte visual foi ampliada para 29 casos e passou em execução adaptada de revisão.
+- [ ] Registrar a execução final de `npm test`, `npm run lint` e `npm run typecheck` após o último patch e o commit/push da 4.3c. Build de produção permanece na validação final.
+
+#### Próxima entrega: 4.3d — Análise de funções
+
+- [ ] Analisar raízes e interseções com os eixos e entre funções cartesianas.
+- [ ] Identificar pontos críticos, máximos/mínimos locais, monotonicidade, pontos de inflexão e concavidade, distinguindo candidatos de classificações comprovadas.
+- [ ] Analisar domínio, continuidade, singularidades e assíntotas (verticais, horizontais e oblíquas) quando demonstráveis.
+- [ ] Definir contratos de análise, ampliar o FastAPI/SymPy somente quando necessário; manter validação, timeout, isolamento e tratamento de estados inconclusivos.
+- [ ] Distinguir resultados simbólicos de aproximações restritas ao intervalo analisado; não usar amostragem como prova, nem prometer enumeração completa de zeros em domínio infinito.
+- [ ] Integrar ferramentas em painel compacto de análise cartesiana, com marcadores e resultados, sem alterar desnecessariamente o layout ou os cinco tipos atuais.
+- [ ] Validar polinômios, funções trigonométricas, racionais, módulos, raízes, descontinuidades e casos indecidíveis. Executar regressões dos dois serviços e verificar cancelamento e respostas obsoletas.
+
+Não antecipar o 3D, campos vetoriais ou laboratórios nesta subetapa. O estado de análise por camada é local; a extensão do schema versionado e o permalink completo permanecem na 4.7.
 
 Os itens numerados abaixo mantêm sua ordem e conteúdo. Suas dependências devem ser lidas considerando as novas fases acima; funcionalidades futuras e a expansão curricular continuam fora do escopo imediato do MVP.
 
