@@ -87,8 +87,12 @@ export function latexToExpression(source: string): string {
         i += m[0].length + 1;
         continue;
       }
-      if (["cdot", "times"].includes(m[0])) {
+      if (["cdot", "times", "ast"].includes(m[0])) {
         tokens.push({ kind: "op", value: "*", at: i });
+      } else if (["div", "slash"].includes(m[0])) {
+        tokens.push({ kind: "op", value: "/", at: i });
+      } else if (["vert", "lvert", "rvert"].includes(m[0])) {
+        tokens.push({ kind: "op", value: "|", at: i });
       } else {
         tokens.push({ kind: "command", value: m[0], at: i });
       }
@@ -107,6 +111,12 @@ export function latexToExpression(source: string): string {
     if (id) {
       tokens.push({ kind: "name", value: id[0], at: i });
       i += id[0].length;
+      continue;
+    }
+
+    const unicodeOperator = ({ "·": "*", "⋅": "*", "×": "*", "÷": "/", "−": "-" } as Record<string, string>)[c];
+    if (unicodeOperator) {
+      tokens.push({ kind: "op", value: unicodeOperator, at: i++ });
       continue;
     }
 

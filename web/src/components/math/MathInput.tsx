@@ -27,6 +27,8 @@ import {
   type MathShortcut,
 } from "@/components/math/math-shortcuts";
 import { cn } from "@/lib/utils";
+import { normalizeMathPaste } from "./normalize-math-paste";
+import { isPowerKey, powerTextAction } from "./math-power-key";
 
 interface MathInputProps {
   value: string;
@@ -179,6 +181,7 @@ export function MathInput({
   transformShortcut,
 }: MathInputProps) {
   const mfRef = useRef<MathfieldElement | null>(null);
+  const lastPowerKeyTime = useRef<number | null>(null);
   const [ready, setReady] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isDesktop = useSyncExternalStore(
@@ -233,8 +236,67 @@ export function MathInput({
     };
 
     mf.addEventListener("input", handleInput);
+
+    // Captura no contêiner, antes dos handlers internos do MathLive.
+    const editor = mf.parentElement;
+
+    // A navegação nativa abre/acessa um expoente sem inserir um template
+    // que pode gerar um segundo circunflexo sem base (x^{^2}).
+    const moveToPower = () => {
+      mf.executeCommand("moveToSuperscript");
+      onChange(mf.value);
+    };
+
+    const handlePowerKey = (event: KeyboardEvent) => {
+      if (!ready || !event.composedPath().includes(mf) || !isPowerKey(event)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      lastPowerKeyTime.current = event.timeStamp;
+      if (!event.repeat) moveToPower();
+    };
+
+    // Fallback de texto: não processa eventos artificiais do MathLive
+    // nem reabre o expoente se a tecla física já foi tratada.
+    const handlePowerBeforeInput = (event: InputEvent) => {
+      if (!ready || !event.composedPath().includes(mf)) return;
+      const action = powerTextAction(event, lastPowerKeyTime.current);
+      if (action === "ignore") return;
+      if (event.cancelable) event.preventDefault();
+      event.stopImmediatePropagation();
+      if (action === "move") {
+        lastPowerKeyTime.current = event.timeStamp;
+        moveToPower();
+      }
+    };
+
+    const handlePaste = (event: ClipboardEvent) => {
+      if (!ready || !event.clipboardData || !event.composedPath().includes(mf)) return;
+      const clipboard = event.clipboardData;
+      const raw = clipboard.getData("application/x-latex")
+        || clipboard.getData("text/x-latex")
+        || clipboard.getData("text/plain");
+      if (!raw.trim()) return;
+      const latex = normalizeMathPaste(raw);
+      if (!latex) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      mf.insert(latex, {
+        format: "latex",
+        mode: "math",
+        insertionMode: "replaceSelection",
+        selectionMode: "after",
+        focus: true,
+      });
+      onChange(mf.value);
+    };
+    editor?.addEventListener("keydown", handlePowerKey, true);
+    editor?.addEventListener("beforeinput", handlePowerBeforeInput, true);
+    editor?.addEventListener("paste", handlePaste, true);
     return () => {
       mf.removeEventListener("input", handleInput);
+      editor?.removeEventListener("keydown", handlePowerKey, true);
+      editor?.removeEventListener("beforeinput", handlePowerBeforeInput, true);
+      editor?.removeEventListener("paste", handlePaste, true);
     };
   }, [onChange, ready]);
 

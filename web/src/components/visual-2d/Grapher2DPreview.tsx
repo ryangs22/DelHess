@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   Copy,
+  ChevronDown,
   Eye,
   EyeOff,
   Palette,
@@ -20,6 +21,8 @@ import { MathViewportShell } from "@/components/math/MathViewportShell";
 import { VerificationBadge } from "@/components/math/VerificationBadge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { CartesianAnalysisPanel } from "./CartesianAnalysisPanel";
+import { ANALYSIS_COLORS, DEFAULT_ANALYSIS, estimateDerivative, parseAnalysisConstant, sampleIntegralRegion, tangentAt, type CartesianAnalysis, type IntegralStrip } from "./cartesian-analysis";
 import { LayerKindSelect } from "./LayerKindSelect";
 import { GraphConstantInput } from "./GraphConstantInput";
 import {
@@ -162,6 +165,7 @@ export function Grapher2DPreview() {
   const [editingStyleId, setEditingStyleId] = useState<string | null>(null);
   const [editingSliderName, setEditingSliderName] = useState<string | null>(null);
   const [presetsOpen, setPresetsOpen] = useState(false);
+  const [analysisOpenId, setAnalysisOpenId] = useState<string | null>(null);
 
   const compiledLayers = useMemo<CompiledLayerState[]>(
     () => layers.map((layer) => compileStudioLayer(layer)),
@@ -175,11 +179,13 @@ export function Grapher2DPreview() {
 
   const scope = useMemo(() => slidersToScope(activeSliders), [activeSliders]);
 
-  const { cartesianCurves, parametricCurves, polarCurves, contourLayers } = useMemo(() => {
+  const { cartesianCurves, parametricCurves, polarCurves, contourLayers, integralStrips, tangentPoints } = useMemo(() => {
     const cartesian: CartesianCurve2D[] = [];
     const parametric: ParametricCurve2D[] = [];
     const polar: PolarCurve2D[] = [];
     const contour: ContourLayer2D[] = [];
+    const integralStrips: IntegralStrip[] = [];
+    const tangentPoints: { x: number; y: number }[] = [];
 
     for (const entry of compiledLayers) {
       if (!entry.layer.visible || !entry.ok) continue;
@@ -192,6 +198,32 @@ export function Grapher2DPreview() {
       };
       if (entry.kind === "cartesian2d") {
         cartesian.push({ ...common, evaluator: entry.evaluator });
+        if (entry.layer.kind !== "cartesian2d") continue;
+        const analysis = entry.layer.analysis;
+        if (!analysis) continue;
+        if (analysis.derivative) {
+          cartesian.push({
+            id: common.id + "-derivative", label: common.label.replace("(x)", "′(x)"),
+            color: ANALYSIS_COLORS.derivative, lineWidth: 1.8, lineStyle: "dashed",
+            evaluator: (currentScope) => estimateDerivative(entry.evaluator, currentScope),
+          });
+        }
+        if (analysis.tangent) {
+          const x = parseAnalysisConstant(analysis.tangentX);
+          const tangent = x.ok ? tangentAt(entry.evaluator, scope, x.value) : null;
+          if (tangent) {
+            cartesian.push({
+              id: common.id + "-tangent", label: "Tangente · " + common.label,
+              color: ANALYSIS_COLORS.tangent, lineWidth: 1.7, lineStyle: "dotted",
+              evaluator: (currentScope) => tangent.y + tangent.slope * (currentScope.x - tangent.x),
+            });
+            tangentPoints.push(tangent);
+          }
+        }
+        if (analysis.integral) {
+          const a = parseAnalysisConstant(analysis.lower), b = parseAnalysisConstant(analysis.upper);
+          if (a.ok && b.ok) integralStrips.push(...sampleIntegralRegion(entry.evaluator, scope, a.value, b.value).strips);
+        }
       } else if (entry.kind === "parametric2d" && entry.layer.kind === "parametric2d") {
         parametric.push({
           ...common,
@@ -221,8 +253,10 @@ export function Grapher2DPreview() {
       parametricCurves: parametric,
       polarCurves: polar,
       contourLayers: contour,
+      integralStrips,
+      tangentPoints,
     };
-  }, [compiledLayers]);
+  }, [compiledLayers, scope]);
 
   const updateLayer = useCallback((id: string, patch: Partial<StudioLayer>) => {
     setLayers((prev) =>
@@ -231,6 +265,7 @@ export function Grapher2DPreview() {
   }, []);
 
   const handleChangeKind = (id: string, nextKind: StudioLayerKind) => {
+    if (analysisOpenId === id) setAnalysisOpenId(null);
     setLayers((prev) =>
       prev.map((l) => {
         if (l.id !== id || l.kind === nextKind) return l;
@@ -276,6 +311,7 @@ export function Grapher2DPreview() {
       return prev.filter((l) => l.id !== id);
     });
     if (editingStyleId === id) setEditingStyleId(null);
+    if (analysisOpenId === id) setAnalysisOpenId(null);
   };
 
   const updateSlider = (name: string, patch: Partial<DynamicSlider>) => {
@@ -602,6 +638,32 @@ export function Grapher2DPreview() {
                     />
                   )}
 
+                  {layer.kind === "cartesian2d" && entry.ok && entry.kind === "cartesian2d" && (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        aria-expanded={analysisOpenId === layer.id}
+                        aria-label={`Análise de cálculo de ${layer.label}`}
+                        onClick={() => setAnalysisOpenId(analysisOpenId === layer.id ? null : layer.id)}
+                        className="flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:border-primary"
+                      >
+                        <span>Análise de cálculo {layer.analysis && (layer.analysis.derivative || layer.analysis.tangent || layer.analysis.integral) ? "•" : ""}</span>
+                        <ChevronDown className={cn("size-3.5 transition-transform", analysisOpenId === layer.id && "rotate-180")} />
+                      </button>
+                      {analysisOpenId === layer.id && (
+                        <CartesianAnalysisPanel
+                          latex={layer.latex}
+                          evaluator={entry.evaluator}
+                          scope={scope}
+                          config={layer.analysis ?? DEFAULT_ANALYSIS}
+                          onChange={(patch: Partial<CartesianAnalysis>) => updateLayer(layer.id, {
+                            analysis: { ...(layer.analysis ?? DEFAULT_ANALYSIS), ...patch },
+                          })}
+                        />
+                      )}
+                    </div>
+                  )}
+
                   {!ok && (
                     <p role="alert" className="text-[11px] leading-snug text-status-error">
                       {entry.error}
@@ -700,6 +762,8 @@ export function Grapher2DPreview() {
         parametricCurves={parametricCurves}
         polarCurves={polarCurves}
         contourLayers={contourLayers}
+        integralStrips={integralStrips}
+        tangentPoints={tangentPoints}
         scope={scope}
         ariaLabel="Estúdio 2D com funções cartesianas, paramétricas, polares e curvas de nível"
       />

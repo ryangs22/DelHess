@@ -411,3 +411,182 @@ test('refines parametric and polar curves within a bounded budget and splits at 
      { xMin: 999, xMax: 1002, yMin: 999, yMax: 1002 });
   assert.equal(translated.length, 1);
 });
+
+const cartesianAnalysis = loadTsModule('src/components/visual-2d/cartesian-analysis.ts', {
+  '@/lib/math-eval': compilerModule,
+  './normalize-cartesian': normalizeCartesian,
+});
+
+test('analysis preserves exact symbolic bounds and substitutes only active parameters', () => {
+  const a = cartesianAnalysis.parseAnalysisConstant('π/2');
+  assert.equal(a.ok, true);
+  assert.ok(Math.abs(a.value - Math.PI / 2) < 1e-12);
+  assert.match(a.ascii, /pi/);
+  assert.equal(cartesianAnalysis.parseAnalysisConstant('x').ok, false);
+  assert.equal(cartesianAnalysis.parseAnalysisConstant('1/0').ok, false);
+  const p = cartesianAnalysis.buildAnalysisPayload('integrate', 'y=a\\sin(x)', {a: -2.5}, {
+    ...cartesianAnalysis.DEFAULT_ANALYSIS, lower: 'π', upper: '0',
+  });
+  assert.match(p.expression, /-2.5/);
+  assert.match(p.expression, /sin/);
+  assert.match(p.point_a, /pi/);
+  assert.equal(p.point_b, '0');
+  assert.throws(() => cartesianAnalysis.analysisExpression('a x', {}));
+});
+
+test('numerical derivative and tangent agree at regular points and reject cusps and poles', () => {
+  const square = compilerModule.compileAsciiScalar('x**2');
+  assert.ok(square.ok);
+  const derivative = cartesianAnalysis.estimateDerivative(square.evaluate, {x: 2});
+  assert.ok(Math.abs(derivative - 4) < 1e-6);
+  const tangent = cartesianAnalysis.tangentAt(square.evaluate, {}, 2);
+  assert.ok(tangent && Math.abs(tangent.slope - 4) < 1e-6 && tangent.y === 4);
+  for (const expression of ['Abs(x)', '1/x', 'sqrt(x)', '(x**2-1)/(x-1)']) {
+    const fn = compilerModule.compileAsciiScalar(expression);
+    assert.ok(fn.ok);
+    assert.equal(cartesianAnalysis.tangentAt(fn.evaluate, {}, expression.startsWith('(') ? 1 : 0), null);
+  }
+});
+
+test('integral geometry splits positive and negative regions and preserves reversed bounds', () => {
+  const fn = compilerModule.compileAsciiScalar('x');
+  assert.ok(fn.ok);
+  const result = cartesianAnalysis.sampleIntegralRegion(fn.evaluate, {}, -2, 3);
+  assert.equal(result.incomplete, false);
+  assert.equal(result.strips.length, 2);
+  assert.equal(result.strips[0].positive, false);
+  assert.equal(result.strips[1].positive, true);
+  assert.equal(result.strips[0].points.at(-1).y, 0);
+  assert.equal(result.strips[1].points[0].y, 0);
+  const reverse = cartesianAnalysis.sampleIntegralRegion(fn.evaluate, {}, 3, -2);
+  assert.equal(JSON.stringify(reverse), JSON.stringify(result));
+  assert.equal(cartesianAnalysis.sampleIntegralRegion(fn.evaluate, {}, 1, 1).strips.length, 0);
+});
+
+test('integral region declines known singularities and supports smooth extrema', () => {
+  const pole = compilerModule.compileAsciiScalar('1/x');
+  const square = compilerModule.compileAsciiScalar('x**2');
+  assert.ok(pole.ok && square.ok);
+  assert.equal(cartesianAnalysis.sampleIntegralRegion(pole.evaluate, {}, -1, 1).incomplete, true);
+  assert.equal(cartesianAnalysis.sampleIntegralRegion(pole.evaluate, {}, -1.123, 2.456).incomplete, true);
+  assert.equal(cartesianAnalysis.sampleIntegralRegion(square.evaluate, {}, -1.123, 2.456).incomplete, false);
+});
+
+test('clips integral strips to the viewport with interpolated boundary values', () => {
+  const points = [{x: -10, y: -10}, {x: 0, y: 0}, {x: 10, y: 10}];
+  const visible = cartesianAnalysis.clipIntegralStrip(points, -2, 3);
+  assert.equal(visible.length, 3);
+  for (const [i, x] of [-2, 0, 3].entries()) {
+    assert.equal(visible[i].x, x);
+    assert.ok(Math.abs(visible[i].y - x) < 1e-12);
+  }
+  assert.equal(cartesianAnalysis.clipIntegralStrip(points, 11, 12).length, 0);
+});
+
+const mathPaste = loadTsModule('src/components/math/normalize-math-paste.ts');
+
+test('normalizes copied Unicode and ASCII powers including multi-digit and negative exponents', () => {
+  for (const [source, x, expected] of [
+    ['x²', 3, 9], ['x^2', 3, 9], ['x**2', 3, 9],
+    ['x¹²', 2, 4096], ['x^12', 2, 4096], ['x⁻²', 2, 0.25],
+    ['x^-2', 2, 0.25], ['x^(2+1)', 2, 8], ['2^3^2', 0, 512],
+    ['-x²', 3, -9], ['(-x)²', 3, 9], ['x^2/3', 3, 3],
+    ['x^2x', 3, 27], ['x^(2^10)', 1, 1],
+  ]) {
+    const value = compilerModule.compileLatexScalar(mathPaste.normalizeMathPaste(source));
+    assert.ok(value.ok, source);
+    assert.ok(Math.abs(value.evaluate({x}) - expected) < 1e-10, source);
+  }
+});
+
+test('recognizes pasted functions, dots, division, absolute value, radicals and constants', () => {
+  for (const [source, scope, expected] of [
+    ['a·sin(x)', {a: 2, x: Math.PI/2}, 2],
+    ['a sin(x)', {a: 2, x: Math.PI/2}, 2],
+    ['a*sin(x)', {a: 2, x: Math.PI/2}, 2],
+    ['cos(π)', {}, -1], ['ln(e)', {}, 1],
+    ['|x|', {x: -3}, 3], ['Abs(x)', {x: -3}, 3],
+    ['1/x', {x: 2}, 0.5], ['1÷x', {x: 2}, 0.5],
+    ['1⁄x', {x: 2}, 0.5], ['√25', {}, 5],
+    ['sqrt(x+1)', {x: 3}, 2], ['√(x+1)', {x: 3}, 2],
+    ['e^sin(x)', {x: Math.PI/2}, Math.E],
+  ]) {
+    const value = compilerModule.compileLatexScalar(mathPaste.normalizeMathPaste(source));
+    assert.ok(value.ok, source);
+    assert.ok(Math.abs(value.evaluate(scope) - expected) < 1e-10, source);
+  }
+});
+
+test('preserves pasted LaTeX, explicit equations, and rejects unsupported commands', () => {
+  const frac = '\\frac{x^{2}-1}{x-1}';
+  assert.equal(mathPaste.normalizeMathPaste('$' + frac + '$'), frac);
+  const normalized = normalizeCartesian.normalizeCartesianInput(mathPaste.normalizeMathPaste('y=x²'));
+  assert.ok(normalized.ok);
+  const compiled = compilerModule.compileLatexScalar(normalized.expressionLatex);
+  assert.ok(compiled.ok);
+  assert.equal(compiled.evaluate({x: 3}), 9);
+  for (const source of ['\\text{abc}', '\\unknown{x}', 'x^', '1/0']) {
+    assert.equal(compilerModule.compileLatexScalar(mathPaste.normalizeMathPaste(source)).ok, false, source);
+  }
+});
+
+test('parser accepts equivalent MathLive delimiters and multiplication/division commands', () => {
+  for (const [expression, expected] of [
+    ['\\left\\vert x\\right\\vert', 2],
+    ['\\lvert x\\rvert', 2],
+    ['x\\div 2', -1], ['x\\slash 2', -1],
+    ['x·2', -4], ['x×2', -4], ['x÷2', -1],
+  ]) {
+    const compiled = compilerModule.compileLatexScalar(expression);
+    assert.ok(compiled.ok, expression);
+    assert.equal(compiled.evaluate({x: -2}), expected);
+  }
+});
+
+const mathPowerKey = loadTsModule('src/components/math/math-power-key.ts');
+
+test('physical caret and Brazilian ABNT2 dead circumflex trigger the exponent editor', () => {
+  const event = { key: '^', code: 'Digit6', shiftKey: true, ctrlKey: false,
+    altKey: false, metaKey: false, isComposing: false };
+  assert.equal(mathPowerKey.isPowerKey(event), true);
+  assert.equal(mathPowerKey.isPowerKey({...event, key: 'Dead', code: 'Quote'}), true);
+  assert.equal(mathPowerKey.isPowerInput('^'), true);
+  assert.equal(mathPowerKey.isPowerInput('ˆ'), true);
+  assert.equal(mathPowerKey.isPowerInput('\u0302'), true);
+});
+
+test('power shortcut does not consume tilde, unrelated dead keys, composition or system shortcuts', () => {
+  const event = { key: '^', code: 'Digit6', shiftKey: true, ctrlKey: false,
+    altKey: false, metaKey: false, isComposing: false };
+  for (const patch of [
+    {key:'Dead', code:'Quote', shiftKey:false},
+    {key:'Dead', code:'BracketLeft'},
+    {key:'Dead', code:'Digit6'},
+    {key:'2', code:'Digit2', shiftKey:false},
+    {ctrlKey:true}, {altKey:true}, {metaKey:true},
+    {isComposing:true},
+  ]) assert.equal(mathPowerKey.isPowerKey({...event, ...patch}), false, JSON.stringify(patch));
+  assert.equal(mathPowerKey.isPowerInput('x^2'), false);
+  assert.equal(mathPowerKey.isPowerInput('~'), false);
+  assert.equal(mathPowerKey.isPowerInput(null), false);
+});
+
+test('physical circumflex opens one exponent and suppresses duplicate or synthetic input', () => {
+  const event = {
+    data: '^', inputType: 'insertText', isTrusted: true, cancelable: true, timeStamp: 110,
+  };
+  assert.equal(mathPowerKey.powerTextAction(event, null), 'move');
+  assert.equal(mathPowerKey.powerTextAction(event, 100), 'suppress');
+  assert.equal(mathPowerKey.powerTextAction({...event, cancelable:false}, 100), 'suppress');
+  assert.equal(mathPowerKey.powerTextAction({...event, isTrusted:false}, null), 'ignore');
+  assert.equal(mathPowerKey.powerTextAction({...event, data:'2'}, 100), 'ignore');
+  assert.equal(mathPowerKey.powerTextAction({...event, inputType:'insertFromPaste'}, null), 'ignore');
+  assert.equal(mathPowerKey.powerTextAction({...event, timeStamp:1200}, 100), 'move');
+});
+
+test('valid power parses, but an orphan nested exponent remains invalid', () => {
+  const valid = compilerModule.compileLatexScalar('x^{2}');
+  assert.ok(valid.ok);
+  assert.equal(valid.evaluate({x:3}), 9);
+  assert.equal(compilerModule.compileLatexScalar('x^{^2}').ok, false);
+});

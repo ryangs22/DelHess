@@ -17,6 +17,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { ANALYSIS_COLORS, clipIntegralStrip, type IntegralStrip } from "./cartesian-analysis";
 import { computeMarchingSquares } from "./marching-squares";
 import {
   sampleCartesianCurve,
@@ -88,6 +89,8 @@ interface Canvas2DViewportProps {
   parametricCurves?: ParametricCurve2D[];
   polarCurves?: PolarCurve2D[];
   contourLayers?: ContourLayer2D[];
+  integralStrips?: IntegralStrip[];
+  tangentPoints?: { x: number; y: number }[];
   scope?: EvalScope;
   initialBounds?: ViewportBounds;
   quality?: VisualQualityPreset;
@@ -175,6 +178,8 @@ export function Canvas2DViewport({
   parametricCurves = [],
   polarCurves = [],
   contourLayers = [],
+  integralStrips = [],
+  tangentPoints = [],
   scope = {},
   initialBounds = DEFAULT_BOUNDS,
   quality,
@@ -489,6 +494,32 @@ export function Canvas2DViewport({
       ctx.stroke();
     };
 
+    // Regiões assinadas: cada trecho tem sua própria cor e fechamento no eixo x.
+    ctx.save();
+    ctx.globalAlpha = 0.20;
+    for (const strip of integralStrips) {
+      const visible = clipIntegralStrip(strip.points, bounds.xMin, bounds.xMax);
+      const first = visible[0], last = visible[visible.length - 1];
+      if (!first || !last) continue;
+      // Limita coordenadas fora da tela antes de mandar ao Canvas.
+      const screen = (x: number, y: number) => {
+        const p = worldToScreen(x, y, bounds, width, height);
+        return { sx: p.sx, sy: Math.max(-1e6, Math.min(1e6, p.sy)) };
+      };
+      const start = screen(first.x, 0), end = screen(last.x, 0);
+      ctx.fillStyle = strip.positive ? ANALYSIS_COLORS.positive : ANALYSIS_COLORS.negative;
+      ctx.beginPath();
+      ctx.moveTo(start.sx, start.sy);
+      for (const pt of visible) {
+        const p = screen(pt.x, pt.y);
+        ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.lineTo(end.sx, end.sy);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
     // 1. Curvas cartesianas
     for (const { curve, segments } of sampledCartesian) {
       strokePolylines(segments, curve.color, curve.lineWidth, curve.lineStyle);
@@ -526,6 +557,18 @@ export function Canvas2DViewport({
 
     ctx.setLineDash([]);
 
+    for (const point of tangentPoints) {
+      const p = worldToScreen(point.x, point.y, bounds, width, height);
+      if (p.sx < 0 || p.sx > width || p.sy < 0 || p.sy > height) continue;
+      ctx.fillStyle = ANALYSIS_COLORS.tangent;
+      ctx.strokeStyle = colors.background;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     // Inspetor de coordenadas
     if (inspect?.snapped) {
       const pt = worldToScreen(inspect.snapped.x, inspect.snapped.y, bounds, width, height);
@@ -556,6 +599,8 @@ export function Canvas2DViewport({
     bounds,
     budget.maxDpr,
     inspect,
+    integralStrips,
+    tangentPoints,
     sampledCartesian,
     sampledContours,
     sampledParametric,

@@ -1,5 +1,6 @@
 import { compileLatexScalar, type EvalScope, type ScalarEvaluator } from "@/lib/math-eval";
 import { MAX_SCENE_LAYERS, MAX_SCENE_SLIDERS, type LineStyle } from "@/lib/visual";
+import type { CartesianAnalysis } from "./cartesian-analysis";
 import { parseGraphConstant } from "./graph-constants";
 import { compactLatexLhs, normalizeCartesianInput } from "./normalize-cartesian";
 
@@ -22,6 +23,7 @@ interface BaseStudioLayer {
 export interface CartesianStudioLayer extends BaseStudioLayer {
   kind: "cartesian2d";
   latex: string;
+  analysis?: CartesianAnalysis;
 }
 
 export interface ParametricStudioLayer extends BaseStudioLayer {
